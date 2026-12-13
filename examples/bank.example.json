@@ -1,0 +1,112 @@
+{
+  "title": "Python: lists",
+  "file": "python-lists-drills/quiz.html",
+  "source": {
+    "label": "The Python Tutorial, §3.1.3 Lists",
+    "url": "https://docs.python.org/3/tutorial/introduction.html#lists"
+  },
+  "overview": "§3.1.3 introduces lists: indexing and slicing, concatenation, changing a list in place, and the fact that assignment gives a list a second name without copying it.\n\nRead the section first, then work through the problems in order. Each one links to the passage it tests.",
+  "setup": "The coding problem lives in a small project next to this file. It needs Python 3.8 or later and nothing else:\n\n```\ncd python-lists-drills/exercises\npython3 -m unittest test_u1_p7 -v\n```",
+  "units": [
+    {
+      "id": "u1",
+      "title": "Slicing, mutation and copies",
+      "intro": "Most early list bugs come from one fact: two names can refer to the same list. These problems make you predict exactly when that happens.",
+      "anchor": { "label": "§3.1.3 Lists", "url": "https://docs.python.org/3/tutorial/introduction.html#lists" },
+      "problems": [
+        {
+          "id": "u1-p1", "type": "short", "from": "generated",
+          "anchor": { "label": "§3.1.3 Lists", "url": "https://docs.python.org/3/tutorial/introduction.html#lists" },
+          "prompt": "What does this print? Type the output exactly as Python shows it.",
+          "code": "squares = [1, 4, 9, 16, 25]\nprint(squares[-3:])",
+          "accept": ["[9, 16, 25]", "[9,16,25]"],
+          "explanation": "A negative index counts from the end, so `-3` is the third-last item. Leaving out the end of the slice means \"to the end of the list\"."
+        },
+        {
+          "id": "u1-p2", "type": "choice", "from": "generated",
+          "anchor": { "label": "§3.1.3 Lists", "url": "https://docs.python.org/3/tutorial/introduction.html#lists" },
+          "prompt": "What does this print?",
+          "code": "rgb = [\"Red\", \"Green\", \"Blue\"]\nrgba = rgb\nrgba.append(\"Alph\")\nprint(rgb)",
+          "options": [
+            { "text": "`['Red', 'Green', 'Blue']`", "why": "This assumes `rgba = rgb` made a copy. Assignment never copies a list; it adds a second name for the same one." },
+            { "text": "`['Red', 'Green', 'Blue', 'Alph']`", "correct": true, "why": "`rgb` and `rgba` are two names for one list, so a change made through either name shows through both." },
+            { "text": "`['Alph']`", "why": "`append` adds to the end of the existing list. It does not replace the contents." },
+            { "text": "Nothing: `append` raises an error because `rgba` is only an alias", "why": "An alias is a full reference to the list. Any list method works through it." }
+          ],
+          "explanation": "Simple assignment never copies data. After `rgba = rgb` there is still one list, with two names."
+        },
+        {
+          "id": "u1-p3", "type": "numeric", "from": "generated",
+          "anchor": { "label": "§3.1.3 Lists", "url": "https://docs.python.org/3/tutorial/introduction.html#lists" },
+          "prompt": "What number does this print?",
+          "code": "letters = ['a', 'b', 'c', 'd', 'e', 'f', 'g']\nletters[2:5] = []\nprint(len(letters))",
+          "numeric": { "value": 4, "tol": 0 },
+          "explanation": "The slice `[2:5]` covers indexes 2, 3 and 4. Assigning an empty list to it removes those three items, leaving `['a', 'b', 'f', 'g']`."
+        },
+        {
+          "id": "u1-p4", "type": "choice", "multi": true, "from": "generated",
+          "anchor": { "label": "§3.1.3 Lists", "url": "https://docs.python.org/3/tutorial/introduction.html#lists" },
+          "prompt": "Assume `a = [1, 2, 3]`. After which of these lines is `b` a **different list object** from `a`? Select all that apply.",
+          "options": [
+            { "text": "`b = a`", "why": "Assignment gives the same list a second name. No new list is created." },
+            { "text": "`b = a[:]`", "correct": true, "why": "Every slice returns a new list, so `a[:]` is a (shallow) copy." },
+            { "text": "`b = a[0:2]`", "correct": true, "why": "A partial slice is also a new list, holding the requested items." },
+            { "text": "`b = a + [4]`", "correct": true, "why": "Concatenation builds a new list and leaves `a` unchanged." }
+          ],
+          "explanation": "Slicing and `+` build new lists. Plain assignment is the only one here that does not."
+        },
+        {
+          "id": "u1-p5", "type": "order", "from": "generated",
+          "anchor": { "label": "§3.1.3 Lists", "url": "https://docs.python.org/3/tutorial/introduction.html#lists" },
+          "prompt": "Put the values of `x` in the order they occur as this runs, first to last.",
+          "code": "x = [1, 2, 3]\nx.append(4)\nx[1:3] = []\nx = x + [9]",
+          "items": ["`[1, 2, 3]`", "`[1, 2, 3, 4]`", "`[1, 4]`", "`[1, 4, 9]`"],
+          "explanation": "`append` adds 4 at the end. The slice `[1:3]` covers the items 2 and 3, and assigning `[]` removes them. Concatenation then makes a new list ending in 9."
+        },
+        {
+          "id": "u1-p6", "type": "match", "from": "generated",
+          "anchor": { "label": "§3.1.3 Lists", "url": "https://docs.python.org/3/tutorial/introduction.html#lists" },
+          "prompt": "Given `a = ['x', ['y', 'z'], 'w']`, match each expression to its value.",
+          "pairs": [
+            ["`a[1][0]`", "'y'"],
+            ["`a[-1]`", "'w'"],
+            ["`len(a)`", "3"],
+            ["`a[1]`", "['y', 'z']"],
+            ["`len(a[1])`", "2"]
+          ],
+          "explanation": "The inner list counts as one item of `a`, so `len(a)` is 3. Index the outer list first, then the inner one: `a[1][0]`."
+        },
+        {
+          "id": "u1-p7", "type": "code", "lang": "python", "from": "generated",
+          "anchor": { "label": "§3.1.3 Lists", "url": "https://docs.python.org/3/tutorial/introduction.html#lists" },
+          "prompt": "Write `rotate(items, k)`. It returns a **new** list with the first `k` items moved to the end, and leaves `items` unchanged. `k` is never negative but can be larger than the list (rotating a 3-item list by 4 is the same as rotating it by 1). An empty list gives an empty list.",
+          "file": "exercises/u1_p7.py",
+          "run": "python3 -m unittest test_u1_p7 -v",
+          "starter": "def rotate(items, k):\n    \"\"\"Return a new list with the first k items moved to the end.\"\"\"\n    raise NotImplementedError",
+          "hints": [
+            "Two slices of `items` hold everything you need: the first `k` items, and the rest.",
+            "Joining two lists with `+` gives a new list, which also takes care of leaving `items` unchanged.",
+            "Reduce `k` with `k % len(items)` before slicing, but only when the list is not empty: `% 0` is an error."
+          ],
+          "solution": "def rotate(items, k):\n    \"\"\"Return a new list with the first k items moved to the end.\"\"\"\n    if not items:\n        return []\n    k = k % len(items)\n    return items[k:] + items[:k]",
+          "explanation": "`items[k:] + items[:k]` builds the result from two slices, so the original list is never touched. The modulo handles `k` larger than the list."
+        },
+        {
+          "id": "u1-p8", "type": "open", "from": "generated",
+          "anchor": { "label": "§3.1.3 Lists", "url": "https://docs.python.org/3/tutorial/introduction.html#lists" },
+          "prompt": "A colleague writes `backup = scores` before sorting `scores` in place, and is surprised that `backup` ends up sorted too. Explain what went wrong and give the one-line fix.",
+          "rubric": [
+            "Assignment does not copy the list: `backup` and `scores` are two names for the same list object",
+            "Lists are mutable, so a change made in place through one name is visible through the other",
+            "Fix: make a real copy, for example `backup = scores[:]`"
+          ],
+          "hints": [
+            "How many list objects exist after `backup = scores` runs?",
+            "The section shows a slice that returns a new list holding every item."
+          ],
+          "solution": "`backup = scores` does not copy anything. It gives the existing list a second name, so there is still only one list. Sorting in place changes that one list, and both names show the result. To keep the old order, copy the list first: `backup = scores[:]`. A slice always returns a new list."
+        }
+      ]
+    }
+  ]
+}
