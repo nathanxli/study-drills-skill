@@ -4,7 +4,7 @@
     python3 check_exercises.py path/to/bank.json                  # all code problems
     python3 check_exercises.py path/to/bank.json --only u2-p7,u2-p8
     python3 check_exercises.py path/to/bank.json --write-solutions
-    python3 check_exercises.py path/to/bank.json --answers answers.json   # a blind solver's code
+    python3 check_exercises.py path/to/bank.json --answers answers.json   # the checker's code
     python3 check_exercises.py path/to/bank.json --learner        # grade mode: run the files as they are
 
 For each code problem the bank gives: file (relative to the bank's folder),
@@ -210,7 +210,7 @@ def main():
             with open(path, "w", encoding="utf-8") as f:
                 f.write(solved)
             code, out = run(p["run"], work, args.timeout)
-            label = "solver's code" if answers is not None else "solution"
+            label = "checker's code" if answers is not None else "solution"
             if code != 0:
                 print("FAIL  %s  tests fail on the %s (exit %d)  `%s`" % (pid, label, code, p["run"]))
                 print(tail(out, args.lines + 10))
