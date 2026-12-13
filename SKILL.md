@@ -1,5 +1,6 @@
 ---
 name: study-drills
+license: MIT
 description: Turns a learning source (a textbook chapter or PDF, a documentation page or site, lecture notes, slides or transcripts, a syllabus, or just a topic name) into an interactive practice set - a self-grading quiz.html whose problems link back to the source, plus a runnable exercises project with tests when the subject involves code. Use it whenever the user wants to practise, be quizzed or be drilled on material they are learning, for example "make practice problems for chapter 3", "quiz me on this documentation", "turn these lecture notes into exercises", "drill me on X", "give me exercises for this section", "next unit" or "build unit 3". Also use it whenever a message begins "Using the study-drills skill on" - that is a request pasted from an existing quiz page asking for more problems, harder problems, problems aimed at misses, or grading. Do not use it for ordinary questions about a topic, or for explaining, summarising, or writing notes or flashcards.
 ---
 
@@ -21,6 +22,12 @@ These were decided on purpose. Do not revisit them with the learner.
 6. **Nothing long-term.** No progress files, spaced repetition or review schedules. The page keeps answers in the browser's localStorage and that is all.
 7. **Solutions are visible in the page.** That is fine for self-study; do not hide or obfuscate them.
 8. **Hints:** every coding, bug-fix, proof, derivation and other long-form problem gets 2–3 stepped hints, from a nudge to nearly the answer. Short problems get a hint only when it genuinely helps.
+
+## Option: Jev
+
+Jev is a third-party decision model that can act as an extra checker. It is **off by default**. Turn it on for a request only when the learner asks for it there: the word `jev` given as an argument (`/study-drills jev <source>`), or words like "use Jev" or "with Jev" anywhere in their message, including a line added to a request pasted from the page. Without that, do not run `scripts/jev_check.py`, even when its environment variables are set, and do not mention it.
+
+When it is on, run it at the two places marked below (the ambiguity check in step 5, rubric pre-grading in "Grade my answers") and say in the hand-over that it was used. It needs `JEV_API_KEY` and `JEV_BASE_URL` in the environment; if the script reports that they are missing, tell the learner in one line which to set and carry on with the ordinary checks. It sends problem text, and in grading the learner's written answers, to the provider the learner configured. Details are in [references/verification.md](references/verification.md).
 
 ## What you produce
 
@@ -135,7 +142,7 @@ Follow [references/verification.md](references/verification.md). This step decid
 - every distractor argued for, every order and match checked for a second valid answer;
 - every model proof checked line by line, by you and by a second subagent (`scripts/blind_copy.py proofs`);
 - every claim and anchor checked against the source;
-- if `JEV_API_KEY` and `JEV_BASE_URL` are set, `scripts/jev_check.py ambiguity`. If they are not, skip it without comment.
+- only if the learner turned Jev on for this request: `scripts/jev_check.py ambiguity`.
 
 Fix or drop whatever fails. Never ship a problem with a known doubt, and replace dropped problems if the unit falls below six.
 
@@ -188,7 +195,7 @@ Write a new scenario that tests the same idea and would catch the same misunders
 For all three, new problems are drafted and verified exactly like the first ones: workflow steps 3 to 6, with the same reading (writing-problems.md, your subject's sections of problem-types.md and subject-guide.md, verification.md).
 
 1. Append to the matching unit in the bank, continuing the id numbering. Keep `title` and every existing problem untouched. Add exercise files for new code problems. If `setup`, the overview or a unit intro has become untrue because of the additions, correct it.
-2. Verify **only the new problems** before the page changes: `validate_bank.py --draft` on the whole bank (it takes a second), then `blind_copy.py export`, `compare` and `proofs`, `check_exercises.py` and `jev_check.py ambiguity`, which all take `--only <ids>`.
+2. Verify **only the new problems** before the page changes: `validate_bank.py --draft` on the whole bank (it takes a second), then `blind_copy.py export`, `compare` and `proofs`, `check_exercises.py` and (with Jev on) `jev_check.py ambiguity`, which all take `--only <ids>`.
 3. Rebuild and run `validate_bank.py --browser --check-links` (step 6).
 4. Tell the learner to reload the page. Their earlier answers are still there.
 
@@ -197,7 +204,7 @@ For all three, new problems are drafted and verified exactly like the first ones
 - The results in the paste for `code` and `open` problems are the learner's own ticks: the page cannot run tests or read prose. Your grade replaces them. Where they disagree (marked correct, but a test fails), say so plainly.
 - Written answers: grade each against its rubric and model answer. For every rubric point say whether the answer earns it, quoting the part of the answer that does or naming what is missing, and say what would make the answer complete. A point is earned only by a correct statement of it: a sentence that says the opposite, or contradicts another part of the answer, does not earn it, and you say what is wrong with it. Credit correct answers that take a different route from the model answer. Check proofs line by line yourself: a proof that mentions every rubric step can still be invalid, and a valid proof can take another route.
 - Coding answers: run `python3 scripts/check_exercises.py <bank> --learner`, with `--only <ids>` when the paste covers one unit of a larger bank. It runs each exercise's test on a temporary copy of the learner's files as they are, so nothing in their folder changes. It reports pass or fail, marks exercises still holding the starter as not attempted, and notes a file that differs from its reference copy outside the part to edit (read that file: the tests may have been changed). For a failure, read their code and explain what is wrong without simply pasting the solution.
-- If `JEV_API_KEY` and `JEV_BASE_URL` are set, `scripts/jev_check.py grade` can pre-grade rubric items; you make the final call on anything borderline, and on everything involving a proof.
+- Only if the learner turned Jev on for this request: `scripts/jev_check.py grade` pre-grades rubric items; you make the final call on anything borderline, and on everything involving a proof.
 - Be specific and honest. "Mostly right" helps nobody; "you chose $M$ before fixing $\epsilon$, so $M$ cannot depend on it" does.
 - End with the score per problem (rubric points earned, tests passed) and nothing more, apart from one line pointing to "Target my misses" if ideas were missed.
 
@@ -215,10 +222,9 @@ For all three, new problems are drafted and verified exactly like the first ones
 - [references/verification.md](references/verification.md): how to check a bank before showing it, including the optional Jev checker.
 - [templates/quiz.html](templates/quiz.html): the page template. The schema is in the comment at its top. Do not modify it.
 - [examples/bank.example.json](examples/bank.example.json): a small complete bank using every type.
-- `examples/rust-ownership-drills/`, `examples/ww1-causes-drills/`, `examples/sequence-limits-drills/`: three finished outputs to compare against (code with a Cargo project; a history article with no exercises of its own; a proof-based math section using the source's exercises). Look at one only if you are unsure what good output looks like for that kind of subject.
 - `scripts/page_outline.py`: list a web page's linkable ids with their text, for planning units and choosing anchors; `--links` lists its links, for a table of contents.
 - `scripts/build_quiz.py`: bank + template → page; `--extract` recovers a bank from a page.
 - `scripts/validate_bank.py`: schema and quality checks, page-in-sync check (`--draft` skips it before a build); `--browser` renders the page with everything revealed; `--check-links` tests anchor URLs; non-zero exit on failure.
 - `scripts/blind_copy.py`: `export` a bank without answers for independent solving; `compare` the solver's answers with the key; `proofs` writes model answers out for a proof check.
 - `scripts/check_exercises.py`: starter must fail, solution must pass; `--write-solutions`; `--answers` to test a solver's code; `--learner` to run the learner's files when grading. Always works on a temporary copy.
-- `scripts/jev_check.py`: optional ambiguity check and rubric pre-grading with Jev; skips itself when not configured.
+- `scripts/jev_check.py`: ambiguity check and rubric pre-grading with Jev. Off by default; see "Option: Jev".

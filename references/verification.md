@@ -136,7 +136,7 @@ Go through the bank with the source open:
 
 ## Optional: Jev as a second checker
 
-Jev is TypeSafe's one-pass decision model. It returns typed answers (yes/no, a choice, a score) with calibrated probabilities instead of text, which makes it a cheap, differently-built second opinion. Use `scripts/jev_check.py` only when `JEV_API_KEY` and `JEV_BASE_URL` are set in the environment. When they are not, the script prints "skipped" and exits 0: carry on without it and do not mention it to the learner.
+Jev is TypeSafe's one-pass decision model. It returns typed answers (yes/no, a choice, a score) with calibrated probabilities instead of text, which makes it a cheap, differently-built second opinion. It is off by default: use `scripts/jev_check.py` only when the learner turned Jev on for this request (see "Option: Jev" in SKILL.md). It then needs `JEV_API_KEY` and `JEV_BASE_URL` in the environment. When they are not set, the script prints "skipped" and exits 0: tell the learner in one line which variables to set, and carry on without it.
 
 ```
 python3 scripts/jev_check.py ambiguity <bank.json> [--only ids]

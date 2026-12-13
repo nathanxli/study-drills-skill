@@ -4,8 +4,9 @@
     python3 jev_check.py ambiguity bank.json [--only u1-p7,u1-p8]
     python3 jev_check.py grade bank.json answers.json      # answers: {"<id>": "written answer"}
 
-Runs only when both environment variables are set; otherwise it prints one
-"skipped" line and exits 0, and the skill carries on without it:
+The skill runs this only when the learner asked for Jev in their request; it
+is off by default. It then needs both environment variables below; without
+them it prints one "skipped" line and exits 0, and the skill carries on:
 
     JEV_API_KEY    the provider's API key
     JEV_BASE_URL   the provider, e.g. https://api.aimlapi.com  or  https://openrouter.ai
