@@ -29,12 +29,12 @@ The skill writes no lessons. Explanations say why the answer is the answer and p
 
 ## Prompts
 
-- Make the prompt self-contained: define every symbol, give every constant, state the language version if it matters.
+- Make the prompt self-contained: define every symbol, give every constant, state the language version if it matters. If it cites a numbered result or definition from the source, say what that result states ("the monotone convergence theorem (Theorem 2.1.10): a monotone sequence converges if and only if it is bounded"), so the problem still makes sense with the book closed.
 - Say what form the answer takes whenever the page grades it by matching: "Type the output exactly as Python shows it", "Answer in m/s to two decimal places", "Give the four coefficients separated by spaces".
 - Put code and quoted passages in the `code` field, not in the prompt. It is shown verbatim, keeps line breaks and indentation, and is never run through Markdown.
 - Ask one question. "What is X and why?" is two questions unless the type is `open`.
-- Do not give the answer away in the prompt, in another problem of the same unit, or in the unit intro.
-- Leave out "according to the text". If a claim is the source's own contested position, attribute it by name ("Fischer argued that…").
+- Do not give the answer away before the learner has tried: not in the prompt, the unit intro, or the prompt, code or options of an earlier problem. Feedback shown after answering is different. An explanation may state what a later problem asks the learner to assemble, and a closing `open` problem that draws the unit's earlier answers together is good design.
+- Do not prop up a factual question with "according to the text": a fact is a fact. Attribution is for interpretations and contested claims: name who holds the view ("Fischer argued that…"), or, when the source itself is the one making a judgement or selection, say so ("the three long-term factors the article lists").
 
 ## How the page grades each type
 
@@ -42,7 +42,7 @@ Knowing this is what keeps a correct learner from being marked wrong.
 
 **`choice`.** A single-answer question is graded the moment an option is clicked. A question is select-all when `multi` is true or more than one option is `correct`; then the learner must pick exactly the correct set. Options appear in bank order (they are not shuffled), so vary where the correct one sits. After answering, the learner sees the `why` of each option they picked, then the `explanation`.
 
-**`short`.** The answer must equal one of the `accept` strings after both are lower-cased, backticks and quotes removed, runs of spaces collapsed, and a final period dropped. Nothing else is forgiven: `[9,16,25]` and `[9, 16, 25]` are different, as are `x+1` and `1+x`, "colour" and "color". So:
+**`short`.** The answer must equal one of the `accept` strings after both are lower-cased, backticks and quotes removed, runs of spaces collapsed, and trailing periods dropped. Nothing else is forgiven: `[9,16,25]` and `[9, 16, 25]` are different, as are `x+1` and `1+x`, "colour" and "color". So:
 - use `short` only when the answer is a word, a symbol, a short output or a fixed format you spelled out in the prompt;
 - list every reasonable variant in `accept`, canonical form first (the first entry is what "Show answer" displays);
 - if you cannot list the variants, the problem is a `choice` or an `open`.
@@ -54,9 +54,9 @@ Knowing this is what keeps a correct learner from being marked wrong.
 
 **`order`.** `items` are written in the correct order and shuffled on screen. The whole sequence must match, so the order has to be the only defensible one.
 
-**`match`.** Each `pairs` entry is `[left, right]`. The rights go into a dropdown as plain text: backticks are stripped, and math, bold and links do not render there, so put the formatted side on the left. Rights must be unique. Every pair must be correct for the problem to count.
+**`match`.** Each `pairs` entry is `[left, right]`. The rights go into a dropdown as plain text: backticks are stripped, and math, bold and links do not render there. So the right side is the short, plain one (a name, a term, a value; under about 70 characters) and the long or formatted side goes on the left: descriptions on the left, the names they describe on the right. Rights must be unique. Every pair must be correct for the problem to count.
 
-**`code`.** The page shows the starter, the file path and the run command. The learner works in their editor and clicks "Tests pass" or "Show solution"; the page cannot run anything. So the test is the grader: see the coding section of [subject-guide.md](subject-guide.md). `solution` must be a complete replacement for `starter`.
+**`code`.** The page shows the starter, the file path and the run command. The learner works in their editor and clicks "Tests pass" or "Show solution"; the page cannot run anything. So the test is the grader: see the coding section of [subject-guide.md](subject-guide.md). `solution` must be a complete replacement for `starter`. `file` is relative to the bank's folder, `run` is executed inside `exercises/`, and `lang` is the language's lowercase name.
 
 **`open`.** The learner writes, clicks "Compare with model answer", then ticks the rubric items their answer covered. All ticked counts as correct. Nothing checks the ticks, so the rubric has to be something a learner can apply honestly to their own answer.
 
@@ -86,6 +86,7 @@ For `open` problems.
 - **2–5 rubric items, each one checkable point** that an answer either contains or does not. "States that both variables would free the same memory" is checkable. "Shows good understanding" is not.
 - **The prompt must ask for every rubric item.** If the rubric wants an example, the prompt says "and give an example". An independent, competent answer to the prompt should earn every point; verification tests exactly this.
 - **Proofs:** rubric items are the load-bearing steps, in order: the set-up ("fixes an arbitrary $\epsilon > 0$"), the key choice ("chooses $M > 1/\epsilon$"), the verification, and where needed the result that licenses a step ("by the Archimedean property"). Do not list one particular route's algebra if another route is valid; say "shows $|x_n - x| < \epsilon$ for all $n \ge M$".
+- **Proofs with more than one route:** the page counts an `open` problem correct only when every item is ticked, so an item that only one route can earn marks a valid proof wrong. Write such items as either/or ("Gets a contradiction: either from the Archimedean property applied to a supposed bound, or by comparing two terms $x_M$ and $x_{M+2}$ with $\epsilon = 1$"), or phrase them by what must be established rather than how. Give the second route in the model answer after the first ("Another way: …").
 - **Arguments and essays:** the rubric rewards structure and evidence (a position, two specific pieces of evidence, a counter-argument addressed), never one side of a real debate.
 - **Translations:** the rubric lists the structures that matter (tense, agreement, word order, the key idiom). The model answer gives two acceptable versions when they exist.
 - **The model answer** is what a strong learner would write: complete, correct, about the length you expect of them. It must itself earn every rubric point. For proofs, write the whole proof, with every inequality justified.
@@ -118,7 +119,11 @@ Every problem carries `anchor: {label, url?}` naming the passage that covers its
 
 - Take fragments from the page itself (the `id` on the heading), never guess them. Check that each URL loads and lands on the heading.
 - Point at the passage that covers *this* idea, as precisely as the source allows. Twelve problems that all link to the top of the chapter are not anchored.
-- The unit's own `anchor` is the section the unit covers. It is the fallback shown in feedback when a problem has none, but problems should have their own.
+- Any element's `id` works as a fragment, and on many sites the ids sit on an enclosing section, theorem or paragraph element rather than on the heading. `scripts/page_outline.py` lists them. Wikipedia-style ids with commas, dashes and accents work as they are; copy them exactly.
+- A passage with no id of its own (a page's introduction above the first heading) gets the page URL without a fragment and a label that says where to look ("Introduction, above the first heading").
+- A unit that spans several sections: list them in the label and link the first.
+- **A problem taken from the source's exercises** still links to the passage that teaches it, since that is what the learner needs to reread. The exercise's number goes in the label: `"Exercise 2.1.5 (see Example 2.1.8)"`. An unnumbered exercise is named by where it sits ("the exercise after Listing 4-3").
+- The unit's own `anchor` is the section the unit covers. The page falls back to it in the feedback of auto-graded problems that have none, but every problem should have its own.
 - A source with no addressable locations at all (an unstructured pasted paragraph) is the only case for running the validator with `--no-anchors`.
 
 ## Difficulty ladder
@@ -138,14 +143,14 @@ Not every unit needs every rung, and most of a unit's problems should sit on run
 If the source has exercises, they come first: the author chose them to fit the text.
 
 - Pick the ones that test the unit's main ideas and suit the page. Skip those needing figures the page cannot show, long multi-part projects, and exercises that depend on later sections.
-- Tag them `from: "source"` and include the source's numbering in the anchor label ("Exercise 2.1.3"). Keep the mathematical or technical content exactly; you may shorten the wording and must make the prompt self-contained. A multi-part exercise can become several problems or one `open` problem with a rubric item per part.
+- Tag them `from: "source"` and include the source's numbering in the anchor label (see Anchors). Informal invitations count too ("try adding code that uses `s` after the call", "prove this yourself"). Keep the mathematical or technical content exactly; you may shorten the wording and must make the prompt self-contained. A multi-part exercise can become several problems or one `open` problem with a rubric item per part.
 - Write what the source lacks: the solution, rubric, hints, explanation, and for code the tests.
 - An adapted exercise (changed numbers, a part of a larger exercise turned into a `choice`) is still `from: "source"` if its substance is the source's. A new problem inspired by one is `from: "generated"`.
 - Fill the remaining ideas with generated problems.
 
 ## Text formatting
 
-Prompts, options, whys, hints, explanations, rubric items, solutions, overview, setup and intro are **Markdown-lite**. The page renders only:
+The bank `title`, unit titles, anchor labels and the source label are **plain text**: they also appear in the unit menu and in the request the learner pastes, where nothing renders. Prompts, options, whys, hints, explanations, rubric items, solutions, overview, setup and intro are **Markdown-lite**. The page renders only:
 
 - paragraphs (blank line between), and line breaks within a paragraph;
 - `- ` bullet lists, when *every* line of the block is a list item, so put a blank line before a list;

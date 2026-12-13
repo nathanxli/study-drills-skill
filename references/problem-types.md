@@ -63,8 +63,8 @@ Each entry gives what the shape tests, when it is the natural choice, when it is
 ### Matching → `match`
 - **Tests:** discriminating among related items that learners mix up.
 - **Natural when:** there are 3–6 items of the same kind (terms and definitions, functions and effects, authors and claims) and the confusion is between them.
-- **Bad when:** the items are unrelated (each pair is answerable by category alone), or a right-hand side fits two lefts. Right-hand sides must be unique and are shown as plain text in a dropdown: no math or bold there.
-- **Strong:** "Match each HTTP status to its meaning: 301 / 304 / 401 / 403 ↔ moved permanently, use the new URL / not modified, the cached copy is still good / not authenticated, credentials missing or invalid / access refused whoever you are."
+- **Bad when:** the items are unrelated (each pair is answerable by category alone), or a right-hand side fits two lefts. Right-hand sides must be unique and are shown as plain text in a dropdown: keep them short (names, terms, values) with no math or bold, and put descriptions on the left.
+- **Strong:** "Match each meaning to its HTTP status: moved permanently, use the new URL / not modified, the cached copy is still good / not authenticated, credentials missing or invalid / access refused whoever you are ↔ 301 / 304 / 401 / 403."
 - **Weak:** "Match: Paris, DNA, 1914 ↔ a capital city, a molecule, a year." Nothing is being discriminated.
 
 ### Sorting into categories → `choice` with `multi`
@@ -188,7 +188,7 @@ Each entry gives what the shape tests, when it is the natural choice, when it is
 ### Fix a bug → `code`
 - **Tests:** diagnosing a characteristic error from its symptom.
 - **Natural when:** the section explains an error learners will meet: use after move, off-by-one, a mutable default argument, a missing `await`.
-- **Bad when:** the bug is a syntax typo. The starter is the buggy code; the test must fail (or fail to compile) because of that bug and nothing else.
+- **Bad when:** the bug is a syntax typo, or the compiler's own suggestion is the whole answer (see the Rust note in subject-guide.md). The starter is the buggy code; the test must fail (or fail to compile) because of that bug and nothing else.
 - **Strong:** a starter that uses a `String` after passing it to a function, with the instruction "make it compile without changing the signature of `takes_ownership`".
 - **Weak:** a missing semicolon.
 

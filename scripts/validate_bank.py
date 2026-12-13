@@ -2,6 +2,7 @@
 """Check a study-drills bank before the learner sees it.
 
     python3 validate_bank.py path/to/bank.json
+    python3 validate_bank.py path/to/bank.json --draft       # before (re)building: skip the page checks
     python3 validate_bank.py path/to/bank.json --browser     # also load the page headlessly
     python3 validate_bank.py path/to/bank.json --check-links # also fetch every anchor URL
     python3 validate_bank.py path/to/bank.json --no-anchors  # source has no addressable locations
@@ -447,7 +448,7 @@ def check_built_page(bank, bank_path, template_path):
     name = os.path.basename(str(bank.get("file") or "")) or "quiz.html"
     page = os.path.join(os.path.dirname(os.path.abspath(bank_path)), name)
     if not os.path.isfile(page):
-        print("page: %s not built yet (expected before the first build; run build_quiz.py)" % name)
+        print("page: %s not built yet (run build_quiz.py)" % name)
         return None
     with open(page, encoding="utf-8") as f:
         html = f.read()
@@ -655,6 +656,9 @@ def main():
                     help="the source has no addressable locations; do not require anchors")
     ap.add_argument("--no-files", action="store_true",
                     help="do not check that exercise files exist and contain the starter code")
+    ap.add_argument("--draft", action="store_true",
+                    help="the bank is newer than the page (before a first build, or while adding problems): "
+                         "skip the built-page checks")
     ap.add_argument("--browser", action="store_true",
                     help="also load the built page in headless Chrome/Chromium if one is installed")
     ap.add_argument("--check-links", action="store_true",
@@ -675,7 +679,14 @@ def main():
 
     total = check_bank(bank, os.path.dirname(os.path.abspath(args.bank)),
                        anchors=not args.no_anchors, files=not args.no_files)
-    page = check_built_page(bank, args.bank, args.template) if isinstance(bank, dict) else None
+    if args.draft and (args.browser or args.check_links):
+        sys.exit("validate_bank: --draft is for the bank before it is built; run --browser and --check-links "
+                 "after build_quiz.py, without --draft")
+    if args.draft:
+        print("page: not checked (--draft). Build, then run again without --draft.")
+        page = None
+    else:
+        page = check_built_page(bank, args.bank, args.template) if isinstance(bank, dict) else None
     if args.check_links and isinstance(bank, dict) and not fails:
         check_links(bank, os.path.dirname(os.path.abspath(args.bank)))
     if args.browser and page and not fails:

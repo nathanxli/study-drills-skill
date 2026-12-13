@@ -9,8 +9,9 @@
 
 For each code problem the bank gives: file (relative to the bank's folder),
 run (the exact test command, executed in the exercises project root), starter
-and solution. This script works on a temporary copy of the project, so the
-learner's files are never touched, and checks that
+and solution. This script always works on a temporary copy of the project
+(without build output), so nothing in the learner's folder is touched or
+created, and checks that
 
   1. the file contains the starter code verbatim,
   2. the tests FAIL on the starter (the tail of the output is printed: read it
@@ -21,8 +22,13 @@ learner's files are never touched, and checks that
 
 --write-solutions also writes each passing solution to
 <project>/solutions/<file name>, as the reference copy for the learner.
---learner runs each command once in the real project, without swapping
-anything, and reports pass/fail with the output: use it to grade.
+--learner is grade mode: it runs each command once on the learner's files as
+they are (in the temporary copy) and reports, per problem,
+  PASS / FAIL with the test output,
+  NOT ATTEMPTED when the file still holds the starter unchanged,
+  and a note when the file differs from the reference copy in solutions/
+  outside the part the learner was asked to edit (the tests may have changed).
+Its exit status is 0: a learner's failing test is a result, not an error.
 
 Exit status 1 if any check fails.
 """
@@ -50,6 +56,21 @@ def swap(body, starter, replacement):
     if ss in sb:
         return sb.replace(ss, squash(replacement), 1) + "\n"
     return None
+
+
+def norm(s):
+    return "\n".join(ln.rstrip() for ln in s.replace("\r\n", "\n").split("\n"))
+
+
+def outside_edits(body, reference, solution):
+    """True if body differs from the reference copy outside the solution region,
+    None if that cannot be told."""
+    ref, sol = norm(reference), norm(solution).strip()
+    i = ref.find(sol)
+    if not sol or i < 0:
+        return None
+    pre, suf, nb = ref[:i].strip(), ref[i + len(sol):].strip(), norm(body).strip()
+    return not (nb.startswith(pre) and nb.endswith(suf))
 
 
 def run(cmd, cwd, timeout):
@@ -118,18 +139,43 @@ def main():
     for pid in missing:
         print("FAIL  %s  the answers file has no code for this problem" % pid)
         bad += 1
-    if args.learner:
-        for p in probs:
-            code, out = run(p["run"], root, args.timeout)
-            print("%s  %s  `%s`" % ("PASS" if code == 0 else "FAIL", p["id"], p["run"]))
-            print(tail(out, args.lines if code else 4))
-            bad += code != 0
-        print("\n%d of %d passing" % (len(probs) - bad, len(probs)))
-        sys.exit(0)  # a learner's failing test is a result, not an error
-
     tmp = tempfile.mkdtemp(prefix="study-drills-")
     work = os.path.join(tmp, "exercises")
     shutil.copytree(root, work, symlinks=True, ignore=shutil.ignore_patterns(*SKIP_DIRS))
+    if args.learner:
+        try:
+            skipped = 0
+            for p in probs:
+                pid = p["id"]
+                rel = os.path.relpath(os.path.join(bank_dir, p["file"]), root)
+                path = os.path.join(work, rel)
+                body = None
+                if not rel.startswith("..") and os.path.isfile(path):
+                    with open(path, encoding="utf-8", errors="replace") as f:
+                        body = f.read()
+                if body is not None and squash(p["starter"]) in squash(body):
+                    print("NOT ATTEMPTED  %s  %s still holds the starter unchanged" % (pid, p["file"]))
+                    skipped += 1
+                    continue
+                code, out = run(p["run"], work, args.timeout)
+                print("%s  %s  `%s`" % ("PASS" if code == 0 else "FAIL", pid, p["run"]))
+                print(tail(out, args.lines if code else 4))
+                bad += code != 0
+                refpath = os.path.join(root, "solutions", os.path.basename(rel))
+                if body is not None and os.path.isfile(refpath):
+                    with open(refpath, encoding="utf-8", errors="replace") as f:
+                        changed = outside_edits(body, f.read(), p["solution"])
+                    if changed:
+                        print("      note: %s differs from solutions/%s outside the part to edit. "
+                              "Check that the tests are still the original ones before trusting this result."
+                              % (p["file"], os.path.basename(rel)))
+            done = len(probs) - skipped
+            print("\n%d of %d attempted exercises passing%s"
+                  % (done - bad, done, ", %d not attempted" % skipped if skipped else ""))
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+        sys.exit(0)  # a learner's failing test is a result, not an error
+
     try:
         for p in probs:
             pid = p["id"]

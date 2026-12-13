@@ -1,6 +1,6 @@
 # Verifying a bank
 
-A wrong answer key is worse than no problem: the learner trusts the page, so a bad key teaches the error and punishes the person who got it right. Nothing reaches the learner until it has passed the checks here. A problem that fails is **fixed and re-checked, or dropped**. It is never shipped with a note, and never "fixed" by editing the key to match whoever disagreed without working out who was right.
+A wrong answer key is worse than no problem: the learner trusts the page, so a bad key teaches the error and punishes the person who got it right. Nothing reaches the learner until it has passed the checks here. A problem that fails is **fixed and re-checked, or dropped**. It is never shipped with a doubt about its key attached, and never "fixed" by editing the key to match whoever disagreed without working out who was right.
 
 `scripts/validate_bank.py` checks structure. This file is about whether the content is right, which a schema cannot see.
 
@@ -19,12 +19,14 @@ A wrong answer key is worse than no problem: the learner trusts the page, so a b
 
 ## Order of work
 
-1. Run `validate_bank.py` and clear the structural failures, so the later steps work on a well-formed bank.
+1. Run `validate_bank.py <bank> --draft` and clear the structural failures, so the later steps work on a well-formed bank. `--draft` skips the checks on the built page, which at this point does not exist or (when adding to an existing bank) is older than the bank.
 2. Start the independent solve (step 1 below). While it runs, do steps 2–7 yourself.
 3. Compare, fix or drop, re-verify what changed.
-4. Build, validate again with `--browser`.
+4. Build, then validate again with `--browser --check-links` (SKILL.md step 6).
 
-When problems were appended to an existing bank, verify only the new ones: every script takes `--only id,id`.
+Fixes you make in steps 2–7 land after the blind copy was exported. A changed prompt, code, option, item or pair must be solved blind again (`export --only <ids>`, a fresh solver, `compare --only <ids>`). A changed why, explanation, hint, rubric or model answer needs no new solve, because the solver never saw those.
+
+When problems were appended to an existing bank, verify only the new ones: `blind_copy.py export`, `compare` and `proofs`, `check_exercises.py` and `jev_check.py ambiguity` take `--only id,id`. `validate_bank.py` always checks the whole bank.
 
 ## 1. Solve independently
 
@@ -34,11 +36,13 @@ You wrote the key, so you cannot check it by rereading: you will agree with your
 python3 scripts/blind_copy.py export <bank.json> -o <scratch>/blind.json
 ```
 
-The blind copy has the prompts, code, options, shuffled order items and shuffled match sides. It has no correct flags, whys, accepted answers, values, solutions, rubrics, explanations, hints or anchors. Write it to a scratch folder, not into the learner's folder.
+The blind copy has the prompts, code, options, shuffled order items and shuffled match sides. It has no correct flags, whys, accepted answers, values, solutions, rubrics, explanations, hints, anchors or file paths. Write it to a scratch folder outside the learner's folder (`<scratch>` below: a temporary directory), and do not tell the solver where the learner's folder is.
 
-**Give it to a subagent** with a prompt along these lines, and nothing else from the bank or your reasoning:
+**Give it to a subagent** with a prompt along these lines, and nothing else from the bank, the source or your reasoning:
 
-> Read `<scratch>/blind.json`. It holds practice problems on `<subject>` without their answers. Solve every problem independently and carefully; compute rather than guess, and run code if you need to. Write your answers to `<scratch>/answers.json` as one JSON object `{"<id>": answer}`, using each problem's `answer_format`. If a problem is ambiguous, has no correct option, has more than one defensible option, or cannot be answered as written, give your best answer and add `"<id>:note"` explaining the defect. Do not open any other file in `<folder>`.
+> Read `<scratch>/blind.json`. It holds practice problems on `<subject>` without their answers. Solve every problem independently and carefully; compute rather than guess, and run code if you need to, keeping any files you create inside `<scratch>`. Work from your own knowledge: do not search the web and do not read any file other than `blind.json`. Write your answers to `<scratch>/answers.json` as one JSON object `{"<id>": answer}`, using each problem's `answer_format`. If a problem is ambiguous, has no correct option, has more than one defensible option, or cannot be answered as written, give your best answer and add `"<id>:note"` explaining the defect.
+
+The solver works without the source on purpose: it shows whether each problem stands on its own.
 
 Then:
 
@@ -58,7 +62,9 @@ python3 scripts/check_exercises.py <bank.json> --answers <scratch>/answers.json
 - **REVIEW (open):** the solver's answer is printed beside the rubric. A competent independent answer should earn every rubric point. If it misses one, the prompt does not ask for that point or the rubric is idiosyncratic: change one of them. If the solver's answer contradicts the model answer, find out which is wrong.
 - **REVIEW (code):** `check_exercises.py --answers` runs the solver's code against the tests. If code written from the prompt alone fails them, the prompt leaves out something the tests demand (or the tests demand something unstated). Fix the prompt or the tests.
 
-A solver that knows the subject but not the source will sometimes miss a question that depends on the source's particular framing. That is information too: a good problem is answerable by anyone who learned the material properly, unless it is explicitly about the source's own position ("According to §3…").
+A solver that knows the subject but not the source will sometimes miss a question that depends on the source's particular framing or numbering. That is information too: a good problem is answerable by anyone who learned the material properly. A prompt that leans on "Theorem 2.1.10" must also say what the theorem states, and a question about a view must name who holds it.
+
+Agreement is weaker evidence when the source is famous enough that the solver knows it by heart: it then confirms the key matches the source, but says less about ambiguity. Steps 4 and 5 carry more of the weight for such sources.
 
 **No subagent tool available?** Export the blind copy, put the bank out of mind, and solve from the blind copy alone, writing `answers.json` before you look at the key again. It is a weaker check, so lean harder on steps 2–7, and say in the hand-over that the bank was self-checked.
 
@@ -89,7 +95,7 @@ For every `code` problem this runs the `run` command on a temporary copy of `exe
 - The solution uses only what the source has covered so far.
 - The tests check what the prompt states, including its edge cases, and nothing it does not state.
 
-Also run, with the real toolchain, every snippet that a non-code problem depends on: predicted outputs, "does it compile" verdicts, traced values, error messages quoted in a `why`. Paste real output into the bank; do not predict it. If the toolchain is not installed, say so in the hand-over and treat those problems with extra suspicion, or prefer problems you can check.
+Also run, with the real toolchain, every snippet that a non-code problem depends on: predicted outputs, "does it compile" verdicts, traced values, error messages quoted in a `why`. Paste real output into the bank; do not predict it. When the behaviour in question is not directly observable (when memory is freed, the order of evaluation), run an instrumented stand-in: for Rust drop order, a struct whose `Drop` prints; for evaluation order, functions that print as they are called. If the toolchain is not installed, say so in the hand-over and treat those problems with extra suspicion, or prefer problems you can check.
 
 ## 4. Multiple choice
 
@@ -112,7 +118,8 @@ The independent solver is a strong test for both: its items arrive shuffled.
 
 - The model answer must itself earn every rubric point, and the prompt must ask for every rubric point.
 - **Proofs are checked line by line.** For each step ask what justifies it: a definition, an earlier result in the source, or algebra. Check the quantifiers (is $M$ chosen before $n$? does it depend only on $\epsilon$?), the direction of every inequality, the edge cases ($n = 0$, empty set, division by zero), and that no step uses the conclusion. Test the claim numerically on a few cases where that makes sense.
-- Give the model proof to a second subagent, alone, with: "Check this proof step by step. Report any step that does not follow, any unstated assumption, and any error." A proof that does not survive is fixed or the problem dropped.
+- Then have a second reader check them. `python3 scripts/blind_copy.py proofs <bank.json> -o <scratch>/proofs.md` writes each open problem's statement and model answer. Give that file to one fresh subagent (not the blind solver), and put above it what a checker cannot know: the source's definitions and conventions where they matter (does $\mathbb{N}$ start at 1? is the inequality strict?), the results the proofs may cite, and any result a problem forbids. Ask it to check every proof step by step and report any step that does not follow, any unstated assumption, and any error. A proof that does not survive is fixed (and re-checked) or the problem dropped.
+- When a proof has more than one natural route, the rubric must accept each of them (see writing-problems.md). The blind solver often takes a different route from yours; if its valid proof cannot earn every rubric point, the rubric is the thing to fix.
 - A counterexample must be verified, not just named: show it meets the hypotheses and violates the conclusion.
 - The proof may use only what the source has established by that section, and must use the source's definitions.
 
@@ -121,7 +128,8 @@ The independent solver is a strong test for both: its items arrive shuffled.
 Go through the bank with the source open:
 
 - **Every claim** in an explanation, `why`, hint, rubric and model answer is something the source says or that follows directly from it. Where the source hedges ("some historians argue"), the bank hedges.
-- **Every anchor** points at a passage that actually covers the idea the problem tests: the label matches a real heading, page, timestamp or slide, and the URL loads and lands there. Take fragments from the page's own heading ids.
+- **Every anchor** points at a passage that actually covers the idea the problem tests: the label matches a real heading, page, timestamp or slide, and the URL loads and lands there. `validate_bank.py --check-links` tests that each URL loads and each fragment exists; whether the passage is the right one is for you to judge.
+- **Where the source contradicts itself or is plainly wrong**, do not build a problem on that passage. If the idea is essential and the rest of the source settles which reading is right, use that reading and say so in the explanation in one sentence ("one sentence in §2 gives 1882; the article's own timeline and the rest of the text give 1894").
 - **Nothing outside the scope** of the unit is required to answer, and no solution uses later material.
 - **`from: "source"`** problems keep the source's content. `from: "generated"` is everything else.
 - For a topic with no source given, check claims against the public reference you anchored to, and say in the overview that the problems were not checked against a source the learner supplied.

@@ -25,8 +25,9 @@ The examples show style and field use. Do not copy their content into a bank unl
 
 **Pitfalls:**
 - **Never trust your own prediction.** Run every snippet whose output or compile result a problem depends on, with the toolchain and edition the source uses, and paste the real output into the key.
-- Language versions change behaviour and error messages. State the version in `setup` and do not quote error codes or messages you have not just seen.
-- Use only features the source has introduced by this section, in the solution as well as in the starter. A solution that needs next chapter's tool (borrowing in a unit on moves) is the wrong exercise.
+- Language versions change behaviour and error messages. In `setup`, give the version the source itself requires if it states one (look at its preface or installation page), and the version you tested with ("checked with Rust 1.100"). Never state a version from memory, and do not quote error codes or messages you have not just seen.
+- Use only features the source has introduced by this section, in the solution as well as in the starter. A solution that needs next chapter's tool (borrowing in a unit on moves) is the wrong exercise. The one exception is the placeholder in a write-from-scratch starter (`todo!()`, `raise NotImplementedError`, `throw new Error("todo")`): it is scaffolding the learner deletes.
+- Compilers often print the fix. rustc's "help: consider cloning" answers a plain use-after-move exercise outright. Reading that help is a real skill, so one such exercise is fine, but make the others require a decision the compiler does not make: a constraint in the prompt ("without cloning", "without changing the signature"), or a choice between two valid fixes that the tests then pin down.
 - Output-prediction answers must not depend on addresses, hash order, timing or locale.
 - A `code` prompt states inputs, outputs and edge cases. The tests check exactly those: everything stated, nothing unstated.
 - In "does it compile" problems the options are verdict plus reason, and the snippet is complete enough to compile (or fail) on its own.
@@ -60,7 +61,9 @@ Rules that hold in every language:
 - **`solution` is a complete replacement for `starter`**: swapping one for the other in the file must make the test pass. `scripts/check_exercises.py` does exactly this swap, and with `--write-solutions` writes the passing file to `exercises/solutions/`.
 - **The starter must fail its test for the reason the problem is about**: a `todo!()`/`NotImplementedError` for write-from-scratch, the specific bug or compile error for fix-a-bug. Read the failure output to confirm.
 - Tests are readable, since the learner will open them: plain assertions with the inputs visible. Cover each case the prompt states, including edge cases.
-- `setup` in the bank gives the install requirement and how to run one exercise, in three or four lines.
+- `exercises/solutions/` holds, for each problem, a complete copy of the exercise file with the solution in place, for the learner to compare with their own. Nothing runs it; `check_exercises.py --write-solutions` writes it after the solution has passed.
+- Add a `.gitignore` for the build output the toolchain will create (`target/`, `node_modules/`, `__pycache__/`).
+- `setup` in the bank gives the install requirement and how to run one exercise, in three or four lines. Do not count or number the exercises in it ("problems 8 and 9", "one of them does not compile"): more get appended later and the sentence goes stale.
 
 Recipes:
 
@@ -76,6 +79,17 @@ Recipes:
 
 For other languages follow the same rules with the language's standard test runner. Whatever the layout, it is not done until `scripts/check_exercises.py` reports that every starter fails and every solution passes.
 
+A minimal `Cargo.toml` for the Rust layout, with the edition the source uses:
+
+```toml
+[package]
+name = "exercises"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+```
+
 Rust needs the per-target layout for a specific reason: in a single crate, one exercise that does not compile stops every test from building, and "fix this compile error" is the most natural Rust exercise there is. Files in `tests/` are separate targets, so `cargo test --test u2_p3` builds only that one. Plain `cargo test` builds all of them and fails until every exercise compiles, so tell the learner in `setup` to run exercises one at a time.
 
 In Python, name solution files so the test runner does not collect them (`solutions/u2_p3.py` is fine; `solutions/test_…` is not).
@@ -86,6 +100,7 @@ In Python, name solution files so the test runner does not collect them (`soluti
 
 **Pitfalls:**
 - A unit on a proof-based section needs at least one full proof to write. Recognising a correct proof does not count.
+- When a proof has more than one natural route, write the rubric so each route can earn every point (either/or items); see writing-problems.md.
 - Use the source's own definitions and notation exactly (does its sequence start at $n = 1$? is $\mathbb{N}$ with or without 0? is the bound $<\epsilon$ or $\le\epsilon$?). A proof graded against a different definition is graded wrongly.
 - Use only results the source has established by this section. If the model proof needs the Archimedean property, the source must have it earlier.
 - Recompute every number, and check every proof line by line (see [verification.md](verification.md)).
@@ -97,7 +112,7 @@ In Python, name solution files so the test runner does not collect them (`soluti
 ```json
 {
   "id": "u1-p6", "type": "open", "from": "source",
-  "anchor": { "label": "Exercise 2.1.3", "url": "https://example.org/analysis/sequences.html#exercise-2-1-3" },
+  "anchor": { "label": "Exercise 2.1.3 (see Example 2.1.8)", "url": "https://example.org/analysis/sequences.html#example-2-1-8" },
   "prompt": "Is the sequence $\\left\\{ \\frac{(-1)^n}{2n} \\right\\}$ convergent? If so, find the limit and prove your answer from the definition.",
   "rubric": [
     "States that the sequence converges to 0",
@@ -194,7 +209,8 @@ In Python, name solution files so the test runner does not collect them (`soluti
 
 **Pitfalls:**
 - Separate **fact** from **interpretation**. Dates, treaty terms and who did what can be auto-graded. "The main cause", "the most important factor" and "who was to blame" are debates: never a single-answer `choice`. Either attribute the view ("According to Fischer…", when the source says so) or make it an `open` argument whose rubric rewards evidence, not a side.
-- Tertiary sources such as Wikipedia summarise disputes; keep their hedges. If the article says "some historians argue", the problem may not say "historians agree".
+- Tertiary sources such as Wikipedia summarise disputes; keep their hedges. If the article says "some historians argue", the problem may not say "historians agree". They also change and sometimes contradict themselves: note the date you read the page in the overview, and avoid passages that conflict with the rest of the article.
+- In a `match`, put the long side (aims, interpretations, outcomes) on the left and the short names (actors, historians, crises) on the right, because the right side is a dropdown.
 - Timelines need events with firm, distinct dates. Check each against the source.
 - Do not ask for dates as bare recall unless the date carries meaning (which came first matters; the day of the month rarely does).
 - At least one problem should make the learner build an argument or explain a causal link in writing.
