@@ -302,7 +302,7 @@ function grade(p) {
     s.status = want.length === got.length && want.every((v, i) => v === got[i]) ? 'ok' : 'bad';
   } else if (p.type === 'short' || p.type === 'numeric') {
     if (p.numeric) {
-      const x = parseFloat(String(s.text || '').replace(/,/g, '').match(/-?\d*\.?\d+(e-?\d+)?/i)?.[0]);
+      const x = parseFloat(String(s.text || '').replace(/,/g, '').match(/-?\d*\.?\d+(e[-+]?\d+)?/i)?.[0]);
       s.status = !isNaN(x) && Math.abs(x - p.numeric.value) <= (p.numeric.tol || 0) ? 'ok' : 'bad';
     } else s.status = (p.accept || []).some(a => norm(a) === norm(s.text || '')) ? 'ok' : 'bad';
   } else if (p.type === 'order') {
@@ -317,7 +317,7 @@ function fb(p, s, extra) {
   const cls = s.status === 'ok' ? 'ok' : s.status === 'bad' ? 'bad' : 'part';
   const title = { ok: 'Correct', bad: 'Not quite', part: 'Partly there', seen: 'Solution' }[s.status] || 'Solution';
   return '<div class="fb ' + cls + '"><b>' + title + '</b>' + (extra || '') + (p.explanation ? md(p.explanation) : '') +
-    '<div class="row">' + (p.unit.anchor || p.anchor ? '<a href="' + esc((p.anchor || p.unit.anchor).url) + '" target="_blank" rel="noopener">Reread ' + esc((p.anchor || p.unit.anchor).label) + ' ↗</a>' : '') +
+    '<div class="row">' + (p.unit.anchor || p.anchor ? ((p.anchor || p.unit.anchor).url ? '<a href="' + esc((p.anchor || p.unit.anchor).url) + '" target="_blank" rel="noopener">Reread ' + esc((p.anchor || p.unit.anchor).label) + ' ↗</a>' : '<span class="cmd">Reread ' + esc((p.anchor || p.unit.anchor).label) + '</span>') : '') +
     (s.status !== 'ok' ? '<button class="btn link" data-a="retry">Try again</button>' : '') + '</div></div>';
 }
 
@@ -403,7 +403,7 @@ function hints(p, s) {
 function prob(p, num) {
   const s = st(p.id), a = p.anchor;
   return '<section class="p" id="' + esc(p.id) + '" data-p="' + esc(p.id) + '"><div class="meta"><span class="n">' + num + '</span><span>' + (LABEL[p.type] || p.type) + '</span>' +
-    (p.from === 'source' ? '<span>From the source</span>' : '') + (a ? '<a href="' + esc(a.url) + '" target="_blank" rel="noopener">' + esc(a.label) + '</a>' : '') + (S[p.id] && Object.keys(S[p.id]).length ? '<button class="rs" data-a="reset">Reset</button>' : '') + '</div>' +
+    (p.from === 'source' ? '<span>From the source</span>' : '') + (a ? (a.url ? '<a href="' + esc(a.url) + '" target="_blank" rel="noopener">' + esc(a.label) + '</a>' : '<span>' + esc(a.label) + '</span>') : '') + (S[p.id] && Object.keys(S[p.id]).length ? '<button class="rs" data-a="reset">Reset</button>' : '') + '</div>' +
     '<div class="q">' + md(p.prompt) + '</div>' + (p.code ? '<pre><code>' + esc(p.code) + '</code></pre>' : '') +
     body(p, s) + hints(p, s) + '</section>';
 }
@@ -491,8 +491,9 @@ function redraw(id, focus) {
 const app = document.getElementById('app');
 let armed = null;
 function resetAll(btn) {
-  if (armed !== btn) { armed = btn; const t = btn.textContent; btn.textContent = 'Click again to reset'; setTimeout(() => { if (armed === btn) { armed = null; btn.textContent = t; } }, 3000); return; }
-  armed = null; S = {}; save(); render(); window.scrollTo(0, 0);
+  const t = btn.dataset.t || (btn.dataset.t = btn.textContent);
+  if (armed !== btn) { armed = btn; btn.textContent = 'Click again to reset'; setTimeout(() => { if (armed === btn) armed = null; btn.textContent = t; }, 3000); return; }
+  armed = null; btn.textContent = t; S = {}; save(); render(); window.scrollTo(0, 0);
 }
 document.getElementById('reset-top').addEventListener('click', e => resetAll(e.currentTarget));
 app.addEventListener('click', e => {
@@ -522,7 +523,7 @@ app.addEventListener('change', e => {
   const b = e.target.closest('[data-a]'); if (!b) return;
   const id = b.closest('[data-p]')?.dataset.p; if (!id) return;
   const p = byId[id], s = st(id), i = +b.dataset.i;
-  if (b.dataset.a === 'match') { s.match = s.match || {}; s.match[i] = b.value; save(); }
+  if (b.dataset.a === 'match') { s.match = s.match || {}; if (b.value === '') delete s.match[i]; else s.match[i] = b.value; save(); }
   if (b.dataset.a === 'tick') {
     s.ticks = s.ticks || []; s.ticks[i] = b.checked;
     const k = p.rubric.filter((_, j) => s.ticks[j]).length;
