@@ -2,3 +2,7 @@ target/
 __pycache__/
 .DS_Store
 node_modules/
+
+# Built example outputs stay local: they adapt third-party sources (CC BY-SA and others).
+# examples/bank.example.json is tracked; SKILL.md points to it for the bank format.
+examples/*/
