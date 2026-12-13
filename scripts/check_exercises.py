@@ -1,0 +1,179 @@
+#!/usr/bin/env python3
+"""Run every code problem's tests against its starter and its solution.
+
+    python3 check_exercises.py path/to/bank.json                  # all code problems
+    python3 check_exercises.py path/to/bank.json --only u2-p7,u2-p8
+    python3 check_exercises.py path/to/bank.json --write-solutions
+    python3 check_exercises.py path/to/bank.json --answers answers.json   # a blind solver's code
+    python3 check_exercises.py path/to/bank.json --learner        # grade mode: run the files as they are
+
+For each code problem the bank gives: file (relative to the bank's folder),
+run (the exact test command, executed in the exercises project root), starter
+and solution. This script works on a temporary copy of the project, so the
+learner's files are never touched, and checks that
+
+  1. the file contains the starter code verbatim,
+  2. the tests FAIL on the starter (the tail of the output is printed: read it
+     and confirm they fail for the reason the problem is about, not because
+     of a typo or a missing dependency),
+  3. the tests PASS once the starter is replaced by the solution. The solution
+     must therefore be a complete replacement for the starter.
+
+--write-solutions also writes each passing solution to
+<project>/solutions/<file name>, as the reference copy for the learner.
+--learner runs each command once in the real project, without swapping
+anything, and reports pass/fail with the output: use it to grade.
+
+Exit status 1 if any check fails.
+"""
+import argparse
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+
+SKIP_DIRS = ("target", ".git", "__pycache__", ".pytest_cache", ".mypy_cache", "build", "dist", ".gradle")
+
+
+def squash(s):
+    return "\n".join(ln.rstrip() for ln in s.replace("\r\n", "\n").strip().split("\n"))
+
+
+def swap(body, starter, replacement):
+    """Replace the starter inside the file body; tolerate trailing-space drift."""
+    if starter in body:
+        return body.replace(starter, replacement, 1)
+    sb, ss = squash(body), squash(starter)
+    if ss in sb:
+        return sb.replace(ss, squash(replacement), 1) + "\n"
+    return None
+
+
+def run(cmd, cwd, timeout):
+    try:
+        r = subprocess.run(cmd, shell=True, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                           timeout=timeout)
+        return r.returncode, r.stdout.decode("utf-8", "replace")
+    except subprocess.TimeoutExpired as e:
+        out = (e.stdout or b"").decode("utf-8", "replace")
+        return 124, out + "\n[timed out after %ds]" % timeout
+
+
+def tail(text, n):
+    """The lines that say why a run failed, then the end of the output."""
+    lines = text.rstrip().split("\n")
+    last = lines[-n:]
+    head = lines[:-n]
+    why = [ln for ln in head if re.search(r"error|panick|assert|exception|expected|failed", ln, re.I)][:8]
+    shown = why + (["..."] if why else []) + last
+    return "\n".join("      | " + ln for ln in shown)
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("bank")
+    ap.add_argument("--root", help="exercises project root (default: <bank folder>/exercises)")
+    ap.add_argument("--only", help="comma-separated problem ids")
+    ap.add_argument("--answers", help="JSON {id: code}: test this code instead of the bank's solutions")
+    ap.add_argument("--write-solutions", action="store_true")
+    ap.add_argument("--learner", action="store_true", help="run the tests on the real files as they are")
+    ap.add_argument("--timeout", type=int, default=300, help="seconds per test command (default 300)")
+    ap.add_argument("--lines", type=int, default=14, help="lines of output to show per run")
+    args = ap.parse_args()
+
+    with open(args.bank, encoding="utf-8") as f:
+        bank = json.load(f)
+    bank_dir = os.path.dirname(os.path.abspath(args.bank))
+    root = os.path.abspath(args.root) if args.root else os.path.join(bank_dir, "exercises")
+    only = set(args.only.split(",")) if args.only else None
+    probs = [p for u in bank.get("units", []) for p in u.get("problems", [])
+             if p.get("type") == "code" and (only is None or p.get("id") in only)]
+    if only and len(probs) != len(only):
+        sys.exit("check_exercises: not a code problem id: %s"
+                 % ", ".join(sorted(only - set(p["id"] for p in probs))))
+    if not probs:
+        print("no code problems to check")
+        return
+    if not os.path.isdir(root):
+        sys.exit("check_exercises: exercises project not found: %s" % root)
+
+    answers = None
+    if args.answers:
+        with open(args.answers, encoding="utf-8") as f:
+            answers = json.load(f)
+        probs = [p for p in probs if p["id"] in answers]
+
+    bad = 0
+    if args.learner:
+        for p in probs:
+            code, out = run(p["run"], root, args.timeout)
+            print("%s  %s  `%s`" % ("PASS" if code == 0 else "FAIL", p["id"], p["run"]))
+            print(tail(out, args.lines if code else 4))
+            bad += code != 0
+        print("\n%d of %d passing" % (len(probs) - bad, len(probs)))
+        sys.exit(0)  # a learner's failing test is a result, not an error
+
+    tmp = tempfile.mkdtemp(prefix="study-drills-")
+    work = os.path.join(tmp, "exercises")
+    shutil.copytree(root, work, symlinks=True, ignore=shutil.ignore_patterns(*SKIP_DIRS))
+    try:
+        for p in probs:
+            pid = p["id"]
+            rel = os.path.relpath(os.path.join(bank_dir, p["file"]), root)
+            if rel.startswith(".."):
+                print("FAIL  %s  file %s is outside the exercises project %s" % (pid, p["file"], root))
+                bad += 1
+                continue
+            path = os.path.join(work, rel)
+            if not os.path.isfile(path):
+                print("FAIL  %s  file not found: %s" % (pid, p["file"]))
+                bad += 1
+                continue
+            with open(path, encoding="utf-8") as f:
+                original = f.read()
+            candidate = answers[pid] if answers is not None else p["solution"]
+            solved = swap(original, p["starter"], candidate)
+            if solved is None:
+                print("FAIL  %s  %s does not contain the starter code verbatim" % (pid, p["file"]))
+                bad += 1
+                continue
+
+            if answers is None:
+                code, out = run(p["run"], work, args.timeout)
+                if code == 0:
+                    print("FAIL  %s  tests PASS on the starter: they do not test the task  `%s`" % (pid, p["run"]))
+                    bad += 1
+                else:
+                    print("ok    %s  starter fails (exit %d). Confirm this is the intended reason:" % (pid, code))
+                    print(tail(out, args.lines))
+
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(solved)
+            code, out = run(p["run"], work, args.timeout)
+            label = "solver's code" if answers is not None else "solution"
+            if code != 0:
+                print("FAIL  %s  tests fail on the %s (exit %d)  `%s`" % (pid, label, code, p["run"]))
+                print(tail(out, args.lines + 10))
+                bad += 1
+            else:
+                print("ok    %s  %s passes" % (pid, label))
+                if args.write_solutions and answers is None:
+                    dest = os.path.join(root, "solutions", os.path.basename(rel))
+                    os.makedirs(os.path.dirname(dest), exist_ok=True)
+                    with open(dest, "w", encoding="utf-8") as f:
+                        f.write(solved)
+                    print("      wrote %s" % os.path.relpath(dest, bank_dir))
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(original)
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+    print("\n%d code problems checked, %d failed" % (len(probs), bad))
+    sys.exit(1 if bad else 0)
+
+
+if __name__ == "__main__":
+    main()
