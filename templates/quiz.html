@@ -1,0 +1,553 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Study drills</title>
+<!--
+  study-drills quiz template
+  ---------------------------------------------------------------
+  The skill fills ONLY the JSON inside <script id="bank">. Everything else stays as is.
+  Escape "</" as "<\/" inside the JSON so it cannot close the script tag.
+  Text fields are Markdown-lite: paragraphs, - lists, **bold**, *italic*, `code`,
+  ```fenced code```, [links](https://...), and $math$ / $$math$$ (KaTeX loads only if used).
+
+  Bank:    { title, file, source:{label,url}, overview, setup?, units:[Unit] }
+  Unit:    { id, title, intro?, anchor?:{label,url}, problems:[Problem] }
+  Problem (shared): { id, type, prompt, code?, from:"source"|"generated",
+                      anchor?:{label,url}, hints?:[md], explanation?:md }
+    choice: options:[{text, correct, why?}], multi?:bool
+    short:  accept:[string]                 (matched ignoring case, spacing, backticks, final period)
+    numeric: numeric:{value, tol, unit?}    (first number in the answer, within tol)
+    order:  items:[string]            (listed in the CORRECT order; shuffled on screen)
+    match:  pairs:[[left, right]]     (rights shuffled on screen)
+    code:   lang, file, starter, run, solution
+    open:   rubric:[string], solution:md   (proofs, essays, explanations, translations)
+-->
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#111111);--ink:light-dark(#151515,#ececec);--mute:light-dark(#686868,#9c9c9c);
+--line:light-dark(#e7e7e7,#2a2a2a);--soft:light-dark(#f6f6f5,#1a1a1a);--acc:light-dark(#1d4ed8,#8aa8ff);
+--ok:light-dark(#11713a,#6fd69b);--okbg:light-dark(#eef8f1,#13261a);--bad:light-dark(#b42318,#ff9a8f);--badbg:light-dark(#fdf0ee,#2b1513)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:64px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+a{color:var(--acc)}
+code,pre,textarea.mono{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace}
+code{font-size:.9em;background:var(--soft);padding:.1em .35em;border-radius:4px;overflow-wrap:anywhere}
+pre{margin:0;background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:14px 16px;overflow-x:auto;font-size:14px;line-height:1.55}
+pre code{background:none;padding:0;font-size:inherit}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+.bar{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(6px);border-bottom:1px solid var(--line)}
+.bar div{max-width:760px;margin:0 auto;padding:12px 20px;display:flex;gap:16px;justify-content:space-between;font-size:14px}
+.bar b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bar span{color:var(--mute);white-space:nowrap;display:flex;gap:14px;align-items:center}
+.bar button,.meta .rs{border:0;background:none;padding:0;color:var(--mute);text-decoration:underline;text-underline-offset:3px;font-size:inherit}
+.meta .rs{margin-left:auto}
+main{max-width:760px;margin:0 auto;padding:40px 20px 120px}
+h1{font-size:34px;line-height:1.1;font-weight:650;letter-spacing:-.01em;margin:0 0 8px}
+h2{font-size:24px;line-height:1.2;font-weight:650;margin:0}
+.src{color:var(--mute);margin:0 0 28px}
+.prose p{margin:0 0 12px}.prose ul{margin:0 0 12px;padding-left:22px}
+.setup{margin:24px 0 0;padding:18px 20px;background:var(--soft);border-radius:10px}
+.setup h3{margin:0 0 8px;font-size:15px;font-weight:600}
+.setup pre{background:var(--bg)}
+.toc{list-style:none;margin:32px 0 0;padding:0;border-top:1px solid var(--line)}
+.toc li{border-bottom:1px solid var(--line)}
+.toc a{display:flex;justify-content:space-between;gap:16px;padding:12px 0;color:var(--ink);text-decoration:none}
+.toc a:hover span:first-child{text-decoration:underline}
+.toc span:last-child{color:var(--mute);font-size:14px;white-space:nowrap}
+
+.unit{margin-top:72px}
+.unit>header{display:flex;flex-direction:column;gap:8px;padding-bottom:8px}
+.unit .intro{color:var(--mute)}
+.unit .intro p{margin:0}
+.p{padding:32px 0;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:14px}
+.meta{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--mute)}
+.meta .n{color:var(--ink);font-weight:600}
+.meta a{color:var(--mute)}
+.q{font-size:17px;font-weight:550}
+.q p{margin:0 0 8px}.q p:last-child{margin:0}
+
+.opts{display:flex;flex-direction:column;gap:8px}
+.opt{display:flex;gap:12px;align-items:flex-start;width:100%;text-align:left;padding:11px 14px;min-height:46px;background:var(--bg);border:1px solid var(--line);border-radius:8px}
+.opt:hover:not(:disabled){border-color:var(--mute)}
+.opt:disabled{cursor:default}
+.opt i{flex:none;font-style:normal;width:22px;height:22px;margin-top:1px;border:1px solid var(--mute);border-radius:50%;display:grid;place-items:center;font-size:12px;color:var(--mute)}
+.opt.sq i{border-radius:5px}
+.opt.sel{border-color:var(--ink)}.opt.sel i{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.opt.ok{border-color:var(--ok);background:var(--okbg)}.opt.ok i{background:var(--ok);border-color:var(--ok);color:var(--bg)}
+.opt.bad{border-color:var(--bad);background:var(--badbg)}.opt.bad i{background:var(--bad);border-color:var(--bad);color:var(--bg)}
+.opt.miss{border-color:var(--ok);border-style:dashed}.opt.miss i{border-color:var(--ok);color:var(--ok)}
+.opt.dim{opacity:.55}
+.opt span p{margin:0}
+
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.btn{min-height:40px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--bg);font-size:15px}
+.btn:hover{border-color:var(--mute)}
+.btn.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.btn.link{border:0;background:none;min-height:32px;padding:0 4px;color:var(--mute);text-decoration:underline;text-underline-offset:3px}
+input.txt,select,textarea{border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:9px 12px;font-size:16px}
+input.txt{width:min(100%,340px)}
+textarea{width:100%;resize:vertical;line-height:1.55}
+textarea.mono{font-size:14px}
+
+.list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.list li{display:flex;align-items:center;gap:10px;padding:6px 6px 6px 14px;border:1px solid var(--line);border-radius:8px}
+.list li span{flex:1}
+.list li.ok{border-color:var(--ok);background:var(--okbg)}.list li.bad{border-color:var(--bad);background:var(--badbg)}
+.list li em{font-style:normal;font-size:13px;color:var(--mute)}
+.mv{width:34px;height:34px;border:1px solid var(--line);border-radius:6px;background:var(--bg)}
+.mv:disabled{opacity:.35;cursor:default}
+.pairs{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px 14px;align-items:center}
+.pairs>div{font-size:15px}
+.pairs select{width:100%}
+.pairs select.ok{border-color:var(--ok);background:var(--okbg)}.pairs select.bad{border-color:var(--bad);background:var(--badbg)}
+.pairs small{grid-column:2;margin-top:-4px;color:var(--ok);font-size:13px}
+@media(max-width:560px){.pairs{grid-template-columns:minmax(0,1fr)}.pairs small{grid-column:1}}
+.file{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:13px;color:var(--mute)}
+.cmd{font-size:14px;color:var(--mute)}
+
+.fb{padding:14px 16px;border-radius:8px;background:var(--soft);display:flex;flex-direction:column;gap:8px;font-size:15px}
+.fb.ok{background:var(--okbg)}.fb.bad{background:var(--badbg)}.fb.part{background:var(--soft)}
+.fb>b{font-weight:600}
+.fb.ok>b{color:var(--ok)}.fb.bad>b{color:var(--bad)}
+.fb p{margin:0}.fb ul{margin:0;padding-left:20px}
+.fb pre{background:var(--bg)}
+.hint{font-size:15px;color:var(--mute)}.hint p{margin:0}
+.rub{display:flex;flex-direction:column;gap:6px}
+.rub label{display:flex;gap:10px;align-items:flex-start;cursor:pointer}
+.rub input{width:18px;height:18px;margin-top:3px;accent-color:var(--ok)}
+
+.more{margin-top:80px;padding-top:32px;border-top:1px solid var(--ink);display:flex;flex-direction:column;gap:16px}
+.more p{margin:0;color:var(--mute)}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg label{display:flex;align-items:center;min-height:40px;padding:0 14px;border:1px solid var(--line);border-radius:999px;cursor:pointer;font-size:15px}
+.seg input{position:absolute;opacity:0;pointer-events:none}
+.seg label:has(input:checked){border-color:var(--ink);background:var(--ink);color:var(--bg)}
+.seg label:has(input:focus-visible){outline:2px solid var(--acc);outline-offset:2px}
+.fields{display:flex;flex-wrap:wrap;gap:12px}
+.fields label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mute)}
+.fields input{width:90px}
+#req{font-size:13px;min-height:180px;color:var(--mute)}
+footer{margin-top:48px;font-size:13px;color:var(--mute);display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+</style>
+</head>
+<body>
+<div class="bar"><div><b id="bt">Study drills</b><span><span id="bp"></span><button id="reset-top" data-reset>Reset all</button></span></div></div>
+<main id="app"><p>Loading problems…</p></main>
+
+<script type="application/json" id="bank">
+{
+  "title": "Rust: ownership basics",
+  "file": "ownership-drills/quiz.html",
+  "source": { "label": "The Rust Programming Language, §4.1 What Is Ownership?", "url": "https://doc.rust-lang.org/book/ch04-01-what-is-ownership.html" },
+  "overview": "Ownership is how Rust frees memory without a garbage collector. This set covers the three ownership rules, what happens when a value goes out of scope, and how assignment behaves differently for `String` (move) and integers (copy).\n\nRead §4.1 first, then work through the problems in order. Each one links to the passage it tests.",
+  "setup": "Coding problems live in a Cargo project next to this file:\n\n```\ncd ownership-drills/exercises\ncargo test            # runs every exercise\ncargo test ex6        # runs one\n```\n\nNeeds Rust 1.85 or later (edition 2024).",
+  "units": [
+    {
+      "id": "u1",
+      "title": "Ownership rules and scope",
+      "intro": "Every value has one owner, and the value is dropped when its owner goes out of scope. Start by pinning down exactly when that happens.",
+      "anchor": { "label": "§4.1 Ownership Rules", "url": "https://doc.rust-lang.org/book/ch04-01-what-is-ownership.html#ownership-rules" },
+      "problems": [
+        {
+          "id": "u1-p1", "type": "choice", "from": "generated",
+          "anchor": { "label": "§4.1 Ownership Rules", "url": "https://doc.rust-lang.org/book/ch04-01-what-is-ownership.html#ownership-rules" },
+          "prompt": "Which of these is **not** one of Rust's ownership rules?",
+          "options": [
+            { "text": "Each value in Rust has an owner.", "why": "This is rule one." },
+            { "text": "There can only be one owner at a time.", "why": "This is rule two." },
+            { "text": "When the owner goes out of scope, the value will be dropped.", "why": "This is rule three." },
+            { "text": "A value is dropped right after its last use.", "correct": true, "why": "Drop happens at the end of the owner's scope (the closing brace), not at last use." }
+          ],
+          "explanation": "Rust calls `drop` automatically when the owner's scope ends."
+        },
+        {
+          "id": "u1-p2", "type": "order", "from": "generated",
+          "anchor": { "label": "§4.1 Memory and Allocation", "url": "https://doc.rust-lang.org/book/ch04-01-what-is-ownership.html#memory-and-allocation" },
+          "prompt": "Put these in the order they happen when this block runs.",
+          "code": "{\n    let s = String::from(\"hello\");\n    println!(\"{s}\");\n}",
+          "items": [
+            "Memory for the text is requested from the allocator",
+            "`s` becomes valid and owns that memory",
+            "`s` is used by `println!`",
+            "The closing brace ends `s`'s scope",
+            "Rust calls `drop`, returning the memory"
+          ],
+          "explanation": "Allocation happens at `String::from`; freeing happens automatically at the closing brace."
+        },
+        {
+          "id": "u1-p3", "type": "numeric", "from": "generated",
+          "anchor": { "label": "§4.1 Variables and Data Interacting with Clone", "url": "https://doc.rust-lang.org/book/ch04-01-what-is-ownership.html#variables-and-data-interacting-with-clone" },
+          "prompt": "How many separate blocks of heap memory are freed when `main` ends?",
+          "code": "fn main() {\n    let s1 = String::from(\"a\");\n    let s2 = s1.clone();\n    let s3 = s2;\n}",
+          "hints": ["`clone` makes a new heap allocation. Does a move?"],
+          "numeric": { "value": 2, "tol": 0 },
+          "explanation": "`s1` owns one allocation and `clone` creates a second. `let s3 = s2` only moves ownership of the second, so exactly two allocations are freed: `s1`'s and `s3`'s."
+        }
+      ]
+    },
+    {
+      "id": "u2",
+      "title": "Move, clone and copy",
+      "intro": "Assigning a `String` and assigning an integer look identical but behave differently. This is the distinction most early compile errors come from.",
+      "anchor": { "label": "§4.1 Variables and Data Interacting with Move", "url": "https://doc.rust-lang.org/book/ch04-01-what-is-ownership.html#variables-and-data-interacting-with-move" },
+      "problems": [
+        {
+          "id": "u2-p1", "type": "short", "from": "generated",
+          "anchor": { "label": "§4.1 Move", "url": "https://doc.rust-lang.org/book/ch04-01-what-is-ownership.html#variables-and-data-interacting-with-move" },
+          "prompt": "After this runs, which variable owns the heap data?",
+          "code": "let s1 = String::from(\"hello\");\nlet s2 = s1;",
+          "accept": ["s2", "`s2`"],
+          "explanation": "The assignment moves ownership to `s2`. `s1` is no longer valid, so only `s2` will free the memory."
+        },
+        {
+          "id": "u2-p2", "type": "match", "from": "generated",
+          "anchor": { "label": "§4.1 Stack-Only Data: Copy", "url": "https://doc.rust-lang.org/book/ch04-01-what-is-ownership.html#stack-only-data-copy" },
+          "prompt": "Match each line to what happens to `a` afterwards.",
+          "pairs": [
+            ["`let a = 5; let b = a;`", "Both usable: i32 is Copy"],
+            ["`let a = String::from(\"x\"); let b = a;`", "`a` is moved, unusable"],
+            ["`let a = String::from(\"x\"); let b = a.clone();`", "Both usable: deep copy"],
+            ["`let a = (1, String::new()); let b = a;`", "`a` is moved: the tuple holds a String"]
+          ],
+          "explanation": "A type is Copy only if everything inside it is Copy. One `String` inside a tuple makes the whole tuple move."
+        },
+        {
+          "id": "u2-p3", "type": "code", "from": "generated", "lang": "rust",
+          "anchor": { "label": "§4.1 Ownership and Functions", "url": "https://doc.rust-lang.org/book/ch04-01-what-is-ownership.html#ownership-and-functions" },
+          "prompt": "This doesn't compile. Make it print `hello` and then `hello, world` without changing the signature of `takes_ownership`.",
+          "file": "exercises/src/ex6.rs",
+          "run": "cargo test ex6",
+          "starter": "pub fn run() -> String {\n    let s = String::from(\"hello\");\n    takes_ownership(s);\n    format!(\"{s}, world\")\n}\n\nfn takes_ownership(some_string: String) {\n    println!(\"{some_string}\");\n}",
+          "hints": ["After `takes_ownership(s)` the function owns the String and drops it on return.", "§4.1 shows one way to hand over a value and keep your own."],
+          "solution": "pub fn run() -> String {\n    let s = String::from(\"hello\");\n    takes_ownership(s.clone());\n    format!(\"{s}, world\")\n}",
+          "explanation": "`s.clone()` gives the function its own copy, so `s` stays valid. It costs a full copy of the string. §4.2 (borrowing) removes the need."
+        },
+        {
+          "id": "u2-p4", "type": "open", "from": "generated",
+          "anchor": { "label": "§4.1 Move", "url": "https://doc.rust-lang.org/book/ch04-01-what-is-ownership.html#variables-and-data-interacting-with-move" },
+          "prompt": "After `let s2 = s1;` with a `String`, why does Rust stop you using `s1`, instead of letting both variables share the same text?",
+          "rubric": [
+            "Only the pointer, length and capacity are copied, not the heap data",
+            "If both stayed valid, both would free the same memory: a double free",
+            "Rust treats `s1` as moved, so only `s2` frees it"
+          ],
+          "hints": ["What does `let s2 = s1` actually copy: the text, or something smaller?", "Think about what happens at the closing brace if both variables were still valid."],
+          "solution": "`s2 = s1` copies just the stack part: pointer, length and capacity. Both would point at the same heap buffer, and when both went out of scope each would try to free it, a double free. Rust avoids this by invalidating `s1`, so `s2` is the single owner."
+        }
+      ]
+    }
+  ]
+}
+</script>
+
+<script>
+{
+const B = JSON.parse(document.getElementById('bank').textContent);
+const KEY = 'drills:' + B.title;
+let S = {};
+try { S = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { S = {}; }
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
+
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+function md(src) {
+  const keep = [];
+  const hold = h => '\u0000' + (keep.push(h) - 1) + '\u0000';
+  let s = String(src ?? '').replace(/```[^\n]*\n([\s\S]*?)```/g, (m, c) => hold('<pre><code>' + esc(c.replace(/\n$/, '')) + '</code></pre>'));
+  s = s.replace(/`([^`\n]+)`/g, (m, c) => hold('<code>' + esc(c) + '</code>'));
+  s = s.replace(/\$\$[\s\S]+?\$\$|\$[^$\n]+\$/g, m => hold(esc(m)));
+  s = esc(s)
+    .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+    .replace(/\*([^*\s][^*]*)\*/g, '<em>$1</em>')
+    .replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
+  s = s.split(/\n{2,}/).map(b => {
+    b = b.trim(); if (!b) return '';
+    if (/^\u0000\d+\u0000$/.test(b)) return b;
+    const L = b.split('\n');
+    if (L.every(l => /^\s*- /.test(l))) return '<ul>' + L.map(l => '<li>' + l.replace(/^\s*- /, '') + '</li>').join('') + '</ul>';
+    return '<p>' + L.join('<br>') + '</p>';
+  }).join('');
+  return s.replace(/\u0000(\d+)\u0000/g, (m, i) => keep[+i]);
+}
+
+const units = B.units || [];
+const all = [];
+units.forEach(u => (u.problems || []).forEach(p => { p.unit = u; all.push(p); }));
+const byId = Object.fromEntries(all.map(p => [p.id, p]));
+const st = id => (S[id] = S[id] || {});
+
+function seeded(id, n) {
+  let h = 2166136261; for (const c of id) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+  const a = [...Array(n).keys()];
+  for (let i = n - 1; i > 0; i--) { h = Math.imul(h ^ (h >>> 13), 1274126177); const j = Math.abs(h) % (i + 1); [a[i], a[j]] = [a[j], a[i]]; }
+  if (n > 1 && a.every((v, i) => v === i)) a.push(a.shift());
+  return a;
+}
+const norm = s => String(s).toLowerCase().replace(/[`'"]/g, '').replace(/\s+/g, ' ').replace(/[.\s]+$/, '').trim();
+const LABEL = { choice: 'Multiple choice', short: 'Short answer', numeric: 'Numeric', order: 'Put in order', match: 'Match', code: 'Code', open: 'Written answer' };
+const isMulti = p => p.multi || p.options.filter(o => o.correct).length > 1;
+
+function grade(p) {
+  const s = st(p.id);
+  if (p.type === 'choice') {
+    const want = p.options.map((o, i) => o.correct ? i : -1).filter(i => i >= 0);
+    const got = (s.sel || []).slice().sort((a, b) => a - b);
+    s.status = want.length === got.length && want.every((v, i) => v === got[i]) ? 'ok' : 'bad';
+  } else if (p.type === 'short' || p.type === 'numeric') {
+    if (p.numeric) {
+      const x = parseFloat(String(s.text || '').replace(/,/g, '').match(/-?\d*\.?\d+(e-?\d+)?/i)?.[0]);
+      s.status = !isNaN(x) && Math.abs(x - p.numeric.value) <= (p.numeric.tol || 0) ? 'ok' : 'bad';
+    } else s.status = (p.accept || []).some(a => norm(a) === norm(s.text || '')) ? 'ok' : 'bad';
+  } else if (p.type === 'order') {
+    s.status = s.order.every((v, i) => v === i) ? 'ok' : 'bad';
+  } else if (p.type === 'match') {
+    s.status = p.pairs.every((_, i) => +s.match?.[i] === i) ? 'ok' : 'bad';
+  }
+  s.done = true;
+}
+
+function fb(p, s, extra) {
+  const cls = s.status === 'ok' ? 'ok' : s.status === 'bad' ? 'bad' : 'part';
+  const title = { ok: 'Correct', bad: 'Not quite', part: 'Partly there', seen: 'Solution' }[s.status] || 'Solution';
+  return '<div class="fb ' + cls + '"><b>' + title + '</b>' + (extra || '') + (p.explanation ? md(p.explanation) : '') +
+    '<div class="row">' + (p.unit.anchor || p.anchor ? '<a href="' + esc((p.anchor || p.unit.anchor).url) + '" target="_blank" rel="noopener">Reread ' + esc((p.anchor || p.unit.anchor).label) + ' ↗</a>' : '') +
+    (s.status !== 'ok' ? '<button class="btn link" data-a="retry">Try again</button>' : '') + '</div></div>';
+}
+
+function body(p, s) {
+  const dis = s.done ? ' disabled' : '';
+  if (p.type === 'choice') {
+    const m = isMulti(p), sel = s.sel || [];
+    let h = '<div class="opts" role="group" aria-label="Options">' + p.options.map((o, i) => {
+      const on = sel.includes(i);
+      let c = on ? 'sel' : '', mk = m ? (on ? '✓' : '') : String.fromCharCode(65 + i);
+      if (s.done) { c = o.correct ? (on ? 'ok' : (m ? 'miss' : 'ok')) : (on ? 'bad' : 'dim'); if (o.correct && on) mk = '✓'; if (!o.correct && on) mk = '✗'; }
+      return '<button class="opt ' + (m ? 'sq ' : '') + c + '" data-a="pick" data-i="' + i + '"' + dis + ' aria-pressed="' + on + '"><i>' + mk + '</i><span>' + md(o.text) + '</span></button>';
+    }).join('') + '</div>';
+    if (m && !s.done) h += '<div class="row"><button class="btn pri" data-a="check">Check</button><span class="cmd">Select all that apply</span></div>';
+    if (s.done) {
+      const why = sel.map(i => p.options[i]).filter(o => o.why).map(o => '<li>' + md(o.why).replace(/^<p>|<\/p>$/g, '') + '</li>').join('');
+      h += fb(p, s, why ? '<ul>' + why + '</ul>' : '');
+    }
+    return h;
+  }
+  if (p.type === 'short' || p.type === 'numeric') {
+    let h = '<div class="row"><input class="txt" id="in-' + esc(p.id) + '" data-a="text" aria-label="Your answer" autocomplete="off" spellcheck="false" value="' + esc(s.text || '') + '"' + dis + (p.numeric ? ' inputmode="decimal"' : '') + '>' +
+      (p.numeric?.unit ? '<span class="cmd">' + esc(p.numeric.unit) + '</span>' : '') +
+      (!s.done ? '<button class="btn pri" data-a="check">Check</button>' : '') + '</div>';
+    if (s.done) {
+      const ans = p.numeric ? p.numeric.value + (p.numeric.unit ? ' ' + p.numeric.unit : '') : (p.accept || [])[0];
+      h += fb(p, s, s.status === 'ok' ? '' : (s.reveal ? '<p>Answer: <code>' + esc(ans) + '</code></p>' : '<div><button class="btn link" data-a="reveal">Show answer</button></div>'));
+    }
+    return h;
+  }
+  if (p.type === 'order') {
+    s.order = s.order || seeded(p.id, p.items.length);
+    const n = s.order.length;
+    let h = '<ol class="list">' + s.order.map((k, pos) => {
+      const c = s.done ? (k === pos ? 'ok' : 'bad') : '';
+      return '<li class="' + c + '"><span>' + md(p.items[k]).replace(/^<p>|<\/p>$/g, '') + '</span>' +
+        (s.done ? (k !== pos ? '<em>should be ' + (k + 1) + '</em>' : '') :
+        '<button class="mv" data-a="up" data-i="' + pos + '" aria-label="Move up"' + (pos === 0 ? ' disabled' : '') + '>↑</button><button class="mv" data-a="down" data-i="' + pos + '" aria-label="Move down"' + (pos === n - 1 ? ' disabled' : '') + '>↓</button>') + '</li>';
+    }).join('') + '</ol>';
+    if (!s.done) h += '<div class="row"><button class="btn pri" data-a="check">Check order</button></div>';
+    else h += fb(p, s);
+    return h;
+  }
+  if (p.type === 'match') {
+    s.rord = s.rord || seeded(p.id + 'r', p.pairs.length);
+    s.match = s.match || {};
+    let h = '<div class="pairs">' + p.pairs.map((pr, i) => {
+      const v = s.match[i], c = s.done ? (+v === i ? 'ok' : 'bad') : '';
+      return '<div>' + md(pr[0]).replace(/^<p>|<\/p>$/g, '') + '</div><select class="' + c + '" data-a="match" data-i="' + i + '" aria-label="Match for item ' + (i + 1) + '"' + dis + '><option value="">Choose…</option>' +
+        s.rord.map(k => '<option value="' + k + '"' + (String(v) === String(k) ? ' selected' : '') + '>' + esc(p.pairs[k][1].replace(/`/g, '')) + '</option>').join('') + '</select>' +
+        (s.done && +v !== i ? '<small>' + esc(pr[1].replace(/`/g, '')) + '</small>' : '');
+    }).join('') + '</div>';
+    if (!s.done) h += '<div class="row"><button class="btn pri" data-a="check">Check</button></div>';
+    else h += fb(p, s);
+    return h;
+  }
+  if (p.type === 'code') {
+    let h = '<div class="file"><span>' + esc(p.file || '') + '</span><button class="btn link" data-a="copy" data-t="starter">Copy</button></div><pre><code>' + esc(p.starter) + '</code></pre>' +
+      (p.run ? '<div class="cmd">Run: <code>' + esc(p.run) + '</code></div>' : '');
+    if (!s.done) h += '<div class="row"><button class="btn pri" data-a="pass">Tests pass</button><button class="btn" data-a="solution">Show solution</button></div>';
+    else h += fb(p, s, (s.status !== 'ok' || s.sol) ? '<pre><code>' + esc(p.solution) + '</code></pre>' : '');
+    return h;
+  }
+  if (p.type === 'open') {
+    let h = '<textarea id="in-' + esc(p.id) + '" data-a="text" rows="5" aria-label="Your answer" placeholder="Write your answer, then compare">' + esc(s.text || '') + '</textarea>';
+    if (!s.done) return h + '<div class="row"><button class="btn pri" data-a="reveal-open">Compare with model answer</button></div>';
+    const t = s.ticks || [];
+    h += '<div class="fb"><b>Tick what your answer covered</b><div class="rub">' + p.rubric.map((r, i) =>
+      '<label><input type="checkbox" data-a="tick" data-i="' + i + '"' + (t[i] ? ' checked' : '') + '><span>' + md(r).replace(/^<p>|<\/p>$/g, '') + '</span></label>').join('') + '</div>' +
+      '<b>Model answer</b>' + md(p.solution) + '</div>';
+    return h;
+  }
+  return '<p>Unknown problem type: ' + esc(p.type) + '</p>';
+}
+
+function hints(p, s) {
+  if (!p.hints?.length || s.done) return '';
+  const n = s.hints || 0;
+  return p.hints.slice(0, n).map(x => '<div class="hint">' + md('Hint: ' + x) + '</div>').join('') +
+    (n < p.hints.length ? '<div><button class="btn link" data-a="hint">' + (n ? 'Another hint' : 'Hint') + '</button></div>' : '');
+}
+
+function prob(p, num) {
+  const s = st(p.id), a = p.anchor;
+  return '<section class="p" id="' + esc(p.id) + '" data-p="' + esc(p.id) + '"><div class="meta"><span class="n">' + num + '</span><span>' + (LABEL[p.type] || p.type) + '</span>' +
+    (p.from === 'source' ? '<span>From the source</span>' : '') + (a ? '<a href="' + esc(a.url) + '" target="_blank" rel="noopener">' + esc(a.label) + '</a>' : '') + (S[p.id] && Object.keys(S[p.id]).length ? '<button class="rs" data-a="reset">Reset</button>' : '') + '</div>' +
+    '<div class="q">' + md(p.prompt) + '</div>' + (p.code ? '<pre><code>' + esc(p.code) + '</code></pre>' : '') +
+    body(p, s) + hints(p, s) + '</section>';
+}
+
+const answered = list => list.filter(p => S[p.id]?.done);
+const right = list => list.filter(p => S[p.id]?.status === 'ok');
+
+function render() {
+  document.title = B.title;
+  document.getElementById('bt').textContent = B.title;
+  let n = 0;
+  document.getElementById('app').innerHTML =
+    '<h1>' + esc(B.title) + '</h1>' +
+    (B.source ? '<p class="src">From ' + (B.source.url ? '<a href="' + esc(B.source.url) + '" target="_blank" rel="noopener">' + esc(B.source.label) + '</a>' : esc(B.source.label)) + '</p>' : '') +
+    '<div class="prose">' + md(B.overview) + '</div>' +
+    (B.setup ? '<div class="setup prose"><h3>Setup</h3>' + md(B.setup) + '</div>' : '') +
+    '<ul class="toc">' + units.map(u => '<li><a href="#' + esc(u.id) + '"><span>' + esc(u.title) + '</span><span data-c="' + esc(u.id) + '"></span></a></li>').join('') + '</ul>' +
+    units.map(u => '<section class="unit" id="' + esc(u.id) + '"><header><h2>' + esc(u.title) + '</h2>' + (u.intro ? '<div class="intro">' + md(u.intro) + '</div>' : '') + '</header>' +
+      (u.problems || []).map(p => prob(p, ++n)).join('') + '</section>').join('') +
+    '<section class="more" id="more"><h2>More practice</h2><p>Pick what you want next. Copy the request and paste it to Claude, which will add new problems to this file or grade your written and coding answers.</p>' +
+    '<div class="fields"><label>Unit<select id="m-unit"><option value="">All units</option>' + units.map(u => '<option value="' + esc(u.id) + '">' + esc(u.title) + '</option>').join('') + '</select></label>' +
+    '<label>How many<input class="txt" id="m-n" type="number" min="1" max="20" value="6"></label></div>' +
+    '<div class="seg" role="radiogroup" aria-label="Kind of request">' + [['similar', 'More like these'], ['misses', 'Target my misses'], ['harder', 'Harder'], ['grade', 'Grade my answers']].map((m, i) =>
+      '<label><input type="radio" name="mode" value="' + m[0] + '"' + (i === 0 ? ' checked' : '') + '>' + m[1] + '</label>').join('') + '</div>' +
+    '<textarea id="req" class="mono" readonly aria-label="Request for Claude"></textarea>' +
+    '<div class="row"><button class="btn pri" id="m-copy">Copy request</button><span class="cmd" id="m-msg"></span></div></section>' +
+    '<footer><span>Answers are kept in this browser only.</span><button class="btn link" id="reset" data-reset>Reset all answers</button></footer>';
+  stats(); req(); math();
+}
+
+function stats() {
+  document.getElementById('bp').textContent = answered(all).length + ' of ' + all.length + ' answered · ' + right(all).length + ' correct';
+  units.forEach(u => { const el = document.querySelector('[data-c="' + u.id + '"]'); if (el) el.textContent = answered(u.problems).length + ' / ' + u.problems.length; });
+}
+
+function req() {
+  const box = document.getElementById('req'); if (!box) return;
+  const uid = document.getElementById('m-unit').value, mode = document.querySelector('input[name=mode]:checked').value;
+  const n = Math.max(1, Math.min(20, +document.getElementById('m-n').value || 6));
+  const scope = uid ? units.filter(u => u.id === uid) : units;
+  const name = uid ? '"' + scope[0].title + '"' : 'all units';
+  const list = scope.flatMap(u => u.problems);
+  const ask = {
+    similar: 'Write ' + n + ' more problems for ' + name + ', similar in level to the ones below.',
+    misses: 'Write ' + n + ' new problems for ' + name + ' aimed at what I got wrong below. Use new scenarios, not rewordings.',
+    harder: 'Write ' + n + ' harder problems for ' + name + ', building on the ones I got right.',
+    grade: 'Grade my written and coding answers below against their rubrics and solutions. Give specific feedback.'
+  }[mode];
+  const L = ['Using the study-drills skill on ' + (B.file || 'this quiz') + ' (' + B.title + '):', ask, mode === 'grade' ? '' : 'Append them to the matching unit in the file.', '', 'My results:'];
+  list.forEach(p => {
+    const s = S[p.id] || {};
+    let r = !s.done ? 'not attempted' : s.status === 'ok' ? 'correct' : s.status === 'part' ? 'partly correct' : s.status === 'seen' ? 'looked at the solution' : 'wrong';
+    if (s.done && s.status === 'bad' && p.type === 'choice') r += ' (picked: ' + (s.sel || []).map(i => p.options[i].text).join('; ') + ')';
+    if (s.done && s.status === 'bad' && (p.type === 'short' || p.type === 'numeric')) r += ' (answered: ' + (s.text || '') + ')';
+    L.push('- ' + p.id + ' [' + p.type + '] ' + r);
+  });
+  const open = list.filter(p => p.type === 'open' && (S[p.id]?.text || '').trim());
+  if (open.length) { L.push('', 'My written answers:'); open.forEach(p => L.push('', '### ' + p.id, String(S[p.id].text).trim())); }
+  const code = list.filter(p => p.type === 'code');
+  if (code.length) L.push('', 'Coding exercises are in: ' + code.map(p => p.file).join(', '));
+  box.value = L.join('\n').replace(/\n{3,}/g, '\n\n');
+}
+
+let katexP = null;
+function math() {
+  if (!/\$/.test(document.getElementById('bank').textContent)) return;
+  katexP = katexP || new Promise(res => {
+    const base = 'https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/';
+    const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = base + 'katex.min.css'; document.head.appendChild(l);
+    const a = document.createElement('script'); a.src = base + 'katex.min.js';
+    a.onload = () => { const b = document.createElement('script'); b.src = base + 'contrib/auto-render.min.js'; b.onload = res; document.head.appendChild(b); };
+    document.head.appendChild(a);
+  });
+  katexP.then(() => window.renderMathInElement?.(document.getElementById('app'), { delimiters: [{ left: '$$', right: '$$', display: true }, { left: '$', right: '$', display: false }], throwOnError: false }));
+}
+
+function redraw(id, focus) {
+  const el = document.querySelector('[data-p="' + CSS.escape(id) + '"]');
+  const num = el.querySelector('.n').textContent;
+  el.outerHTML = prob(byId[id], num);
+  save(); stats(); req(); math();
+  if (focus) document.getElementById('in-' + id)?.focus();
+}
+
+const app = document.getElementById('app');
+let armed = null;
+function resetAll(btn) {
+  if (armed !== btn) { armed = btn; const t = btn.textContent; btn.textContent = 'Click again to reset'; setTimeout(() => { if (armed === btn) { armed = null; btn.textContent = t; } }, 3000); return; }
+  armed = null; S = {}; save(); render(); window.scrollTo(0, 0);
+}
+document.getElementById('reset-top').addEventListener('click', e => resetAll(e.currentTarget));
+app.addEventListener('click', e => {
+  const b = e.target.closest('[data-a]'); if (!b) return;
+  const sec = b.closest('[data-p]'); if (!sec) return;
+  const id = sec.dataset.p, p = byId[id], s = st(id), a = b.dataset.a, i = +b.dataset.i;
+  if (a === 'pick') {
+    if (s.done) return;
+    const sel = s.sel || [];
+    if (isMulti(p)) s.sel = sel.includes(i) ? sel.filter(x => x !== i) : sel.concat(i);
+    else { s.sel = [i]; grade(p); }
+  } else if (a === 'check') { if (p.type === 'choice' && !(s.sel || []).length) return; grade(p); }
+  else if (a === 'retry') { const keep = { text: s.text, order: s.order, rord: s.rord, match: s.match }; S[id] = p.type === 'choice' ? {} : keep; }
+  else if (a === 'reset') { delete S[id]; }
+  else if (a === 'reveal') s.reveal = true;
+  else if (a === 'hint') s.hints = (s.hints || 0) + 1;
+  else if (a === 'up' || a === 'down') { const j = a === 'up' ? i - 1 : i + 1; [s.order[i], s.order[j]] = [s.order[j], s.order[i]]; redraw(id); document.querySelector('[data-p="' + CSS.escape(id) + '"] [data-a="' + a + '"][data-i="' + j + '"]')?.focus(); return; }
+  else if (a === 'pass') { s.done = true; s.status = 'ok'; }
+  else if (a === 'solution') { s.done = true; s.status = 'seen'; s.sol = true; }
+  else if (a === 'reveal-open') { s.done = true; s.status = 'seen'; s.ticks = []; }
+  else if (a === 'tick') return;
+  else if (a === 'copy') { navigator.clipboard?.writeText(p.starter).then(() => { b.textContent = 'Copied'; }, () => {}); return; }
+  else return;
+  redraw(id, a === 'retry' || a === 'reset');
+});
+app.addEventListener('change', e => {
+  const b = e.target.closest('[data-a]'); if (!b) return;
+  const id = b.closest('[data-p]')?.dataset.p; if (!id) return;
+  const p = byId[id], s = st(id), i = +b.dataset.i;
+  if (b.dataset.a === 'match') { s.match = s.match || {}; s.match[i] = b.value; save(); }
+  if (b.dataset.a === 'tick') {
+    s.ticks = s.ticks || []; s.ticks[i] = b.checked;
+    const k = p.rubric.filter((_, j) => s.ticks[j]).length;
+    s.status = k === p.rubric.length ? 'ok' : k === 0 ? 'bad' : 'part';
+    save(); stats(); req();
+  }
+});
+app.addEventListener('input', e => {
+  if (e.target.dataset.a === 'text') { const id = e.target.closest('[data-p]').dataset.p; st(id).text = e.target.value; save(); req(); }
+  if (e.target.closest('#more')) req();
+});
+app.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && e.target.matches('input.txt[data-a=text]')) { const id = e.target.closest('[data-p]').dataset.p; if (!st(id).done && e.target.value.trim()) { grade(byId[id]); redraw(id); } }
+});
+app.addEventListener('change', e => { if (e.target.closest('#more')) req(); });
+app.addEventListener('click', e => {
+  if (e.target.id === 'm-copy') {
+    const box = document.getElementById('req'), msg = document.getElementById('m-msg');
+    (navigator.clipboard ? navigator.clipboard.writeText(box.value) : Promise.reject()).then(() => { msg.textContent = 'Copied. Paste it to Claude.'; }, () => { box.select(); msg.textContent = 'Select-all is on; copy with your keyboard.'; });
+  }
+  if (e.target.matches('[data-reset]')) resetAll(e.target);
+});
+
+render();
+}
+</script>
+</body>
+</html>
