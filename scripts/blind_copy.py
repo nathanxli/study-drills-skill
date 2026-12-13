@@ -2,7 +2,8 @@
 """Blind copies of a bank, for solving problems independently of the answer key.
 
     python3 blind_copy.py export bank.json -o blind.json [--only u1-p7,u1-p8]
-    python3 blind_copy.py compare bank.json answers.json
+    python3 blind_copy.py compare bank.json answers.json [--all] [--only ids]
+    python3 blind_copy.py proofs bank.json -o proofs.md [--only ids]
 
 export  writes the problems with everything that reveals the answer removed:
         no correct flags, why, accept, numeric value, solution, rubric,
@@ -15,7 +16,13 @@ compare checks the solver's answers.json ({"<id>": answer, ...}) against the
         print AGREE or DISAGREE. open and code answers are printed for review:
         judge open answers against the rubric yourself, and run code answers
         with check_exercises.py --answers answers.json.
+        --all treats problems with no answer as failures; --only limits the
+        comparison (and --all) to the listed ids, for newly added problems.
         Exit status 1 if anything disagrees or is unanswered.
+
+proofs  writes each open problem's prompt and model answer (no rubric, no
+        hints) as Markdown, for a second reader to check line by line. Add at
+        the top of your request what the source has established so far.
 
 Answer formats the solver must use (also written into blind.json):
   choice   "B", or ["A", "C"] when the problem says select all that apply
@@ -28,6 +35,7 @@ Answer formats the solver must use (also written into blind.json):
 """
 import argparse
 import json
+import os
 import random
 import re
 import sys
@@ -94,7 +102,6 @@ def blind(u, p):
         out["right"] = dict(zip(letters(n, lower=True), [p["pairs"][k][1] for k in rp]))
     elif t == "code":
         out["lang"] = p.get("lang", "")
-        out["file"] = p.get("file", "")
         out["starter"] = p["starter"]
     out["answer_format"] = FORMATS[t]
     return out
@@ -110,8 +117,9 @@ def cmd_export(args):
     doc = {
         "subject": bank.get("title", ""),
         "instructions": (
-            "Solve every problem on your own. Reply with one JSON object mapping each problem id to "
-            "your answer in that problem's answer_format. If a problem is ambiguous, has no correct "
+            "Solve every problem on your own. Give your answers as one JSON object mapping each problem "
+            "id to your answer in that problem's answer_format (write it to the file you were asked to "
+            "write, or reply with it if you were given no file). If a problem is ambiguous, has no correct "
             "option, has more than one defensible option, or cannot be answered as written, still give "
             "your best answer and add an entry \"<id>:note\" saying what is wrong with it."
         ),
@@ -119,8 +127,7 @@ def cmd_export(args):
     }
     text = json.dumps(doc, ensure_ascii=False, indent=2)
     if args.out:
-        with open(args.out, "w", encoding="utf-8") as f:
-            f.write(text + "\n")
+        write(args.out, text + "\n")
         print("wrote %s (%d problems, answers removed)" % (args.out, len(items)))
     else:
         print(text)
@@ -155,7 +162,11 @@ def compare_one(p, ans):
         labels = letters(len(perm), lower=True)
         want = [labels[perm.index(k)] for k in range(len(perm))]
         got = [str(a).strip().lower() for a in as_list(ans)]
-        return ("AGREE" if want == got else "DISAGREE"), "key %s, solver %s" % (" ".join(want), " ".join(got))
+        if want == got:
+            return "AGREE", "all %d items in order" % len(want)
+        text = dict((labels[j], p["items"][perm[j]]) for j in range(len(perm)))
+        return "DISAGREE", "\n            key:    %s\n            solver: %s" % (
+            " | ".join(p["items"]), " | ".join(text.get(g, "?" + g) for g in got))
     if t == "match":
         n = len(p["pairs"])
         lp, rp = shuffled(p["id"] + ":L", n), shuffled(p["id"] + ":R", n)
@@ -181,7 +192,8 @@ def cmd_compare(args):
     bad = 0
     review = []
     seen = 0
-    for u, p in problems(bank):
+    only = set(args.only.split(",")) if args.only else None
+    for u, p in problems(bank, only):
         pid = p["id"]
         note = answers.get(pid + ":note")
         if pid not in answers:
@@ -210,6 +222,7 @@ def cmd_compare(args):
             for r in p["rubric"]:
                 print("    - %s" % r)
             print("  solver's answer:\n    %s" % str(ans).replace("\n", "\n    "))
+            print("  model answer:\n    %s" % str(p["solution"]).replace("\n", "\n    "))
             print("  -> A competent independent answer should earn every rubric point. If it misses one,\n"
                   "     the prompt does not ask for that point or the rubric is idiosyncratic: fix one of them.")
         else:
@@ -219,6 +232,37 @@ def cmd_compare(args):
         print("\nunknown ids in answers: %s" % ", ".join(extra))
     print("\n%d compared, %d disagree or missing, %d need review" % (seen, bad, len(review)))
     sys.exit(1 if bad else 0)
+
+
+def cmd_proofs(args):
+    bank = load(args.bank)
+    only = set(args.only.split(",")) if args.only else None
+    parts = ["# Statements and model answers to check\n",
+             "Check each answer step by step. For each one report VALID, or the first step that does not "
+             "follow, any unstated assumption, any misuse of a definition or quantifier, and any error. "
+             "Math is written in LaTeX between dollar signs.\n"]
+    n = 0
+    for u, p in problems(bank, only):
+        if p["type"] != "open":
+            continue
+        n += 1
+        parts.append("## %s\n\n**Problem.** %s\n" % (p["id"], p["prompt"]))
+        if p.get("code"):
+            parts.append("```\n%s\n```\n" % p["code"])
+        parts.append("**Model answer.**\n\n%s\n" % p["solution"])
+    text = "\n".join(parts)
+    if args.out:
+        write(args.out, text)
+        print("wrote %s (%d open problems with their model answers)" % (args.out, n))
+    else:
+        print(text)
+
+
+def write(path, text):
+    folder = os.path.dirname(os.path.abspath(path))
+    os.makedirs(folder, exist_ok=True)
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(text)
 
 
 def load(path):
@@ -242,7 +286,13 @@ def main():
     c.add_argument("bank")
     c.add_argument("answers")
     c.add_argument("--all", action="store_true", help="treat problems missing from answers as failures")
+    c.add_argument("--only", help="comma-separated problem ids to compare")
     c.set_defaults(fn=cmd_compare)
+    pr = sub.add_parser("proofs", help="write open problems with their model answers for a proof check")
+    pr.add_argument("bank")
+    pr.add_argument("-o", "--out")
+    pr.add_argument("--only", help="comma-separated problem ids")
+    pr.set_defaults(fn=cmd_proofs)
     args = ap.parse_args()
     args.fn(args)
 

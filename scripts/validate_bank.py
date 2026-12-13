@@ -3,6 +3,7 @@
 
     python3 validate_bank.py path/to/bank.json
     python3 validate_bank.py path/to/bank.json --browser     # also load the page headlessly
+    python3 validate_bank.py path/to/bank.json --check-links # also fetch every anchor URL
     python3 validate_bank.py path/to/bank.json --no-anchors  # source has no addressable locations
 
 Exit status is 1 if there is any FAIL, else 0. WARN lines never fail the run:
@@ -13,6 +14,12 @@ on long-form problems, text the page would render wrongly (lost LaTeX
 backslashes, unbalanced $, unsupported Markdown), exercise files matching
 their starter code, and (when the built page exists next to the bank) that
 the page is in sync with the bank and the template was not edited by hand.
+
+--browser loads the page in headless Chrome/Chromium three times: as the
+learner first sees it, with every hint revealed, and with every answer,
+explanation, rubric and model answer revealed, so math is checked everywhere.
+--check-links fetches each anchor URL once and checks that it loads and that
+its #fragment is an id on that page (needs network; skipped if offline).
 """
 import argparse
 import json
@@ -21,6 +28,11 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
+import urllib.error
+import urllib.parse
+import urllib.request
+from html import unescape
 
 TYPES = ("choice", "short", "numeric", "order", "match", "code", "open")
 LONG_PROMPT = 400  # characters; longer prompts count as long-form and need hints
@@ -122,6 +134,13 @@ def check_text(where, text, code=False):
             break
 
 
+def check_plain(where, text):
+    """Titles and labels are shown as plain text (and reused in menus and pasted requests)."""
+    if isinstance(text, str) and re.search(r"\$|`|\*\*", text):
+        warn(where, "%r: titles and labels are plain text. Math, backticks and bold do not render in the "
+                    "unit menu or in the request the learner pastes; say it in words." % text[:50])
+
+
 def check_anchor(where, a, need_url, required):
     if a is None:
         if required:
@@ -132,6 +151,7 @@ def check_anchor(where, a, need_url, required):
     if not isinstance(a, dict) or not is_str(a.get("label")):
         fail(where, "anchor needs a non-empty label")
         return
+    check_plain(where + " anchor label", a["label"])
     url = a.get("url")
     if url is not None and not is_str(url):
         fail(where, "anchor.url must be a non-empty string when present")
@@ -350,6 +370,7 @@ def check_bank(bank, bank_dir, anchors=True, files=True):
         src = {}
     if not is_str(bank.get("overview")):
         fail("bank", "missing overview")
+    check_plain("bank title", bank.get("title"))
     check_text("bank.overview", bank.get("overview"))
     if "setup" in bank:
         if not is_str(bank["setup"]):
@@ -381,6 +402,7 @@ def check_bank(bank, bank_dir, anchors=True, files=True):
         unit_ids.add(u.get("id"))
         if not is_str(u.get("title")):
             fail(uw, "missing title")
+        check_plain(uw + " title", u.get("title"))
         if "intro" in u:
             check_text(uw + ".intro", u["intro"])
             if isinstance(u["intro"], str) and len(u["intro"]) > 400:
@@ -425,7 +447,7 @@ def check_built_page(bank, bank_path, template_path):
     name = os.path.basename(str(bank.get("file") or "")) or "quiz.html"
     page = os.path.join(os.path.dirname(os.path.abspath(bank_path)), name)
     if not os.path.isfile(page):
-        warns.append("page: %s not built yet (run build_quiz.py)" % name)
+        print("page: %s not built yet (expected before the first build; run build_quiz.py)" % name)
         return None
     with open(page, encoding="utf-8") as f:
         html = f.read()
@@ -466,41 +488,161 @@ def find_browser():
     return None
 
 
+def reveal_states(bank):
+    """localStorage states that make the page show every hint, and every piece of feedback."""
+    hints, feedback = {}, {}
+    for u in bank.get("units", []):
+        for p in u.get("problems", []):
+            pid, t = p["id"], p["type"]
+            if p.get("hints"):
+                hints[pid] = {"hints": len(p["hints"])}
+            if t == "choice":
+                feedback[pid] = {"sel": list(range(len(p["options"]))), "done": True, "status": "bad"}
+            elif t in ("short", "numeric"):
+                feedback[pid] = {"text": "x", "done": True, "status": "bad", "reveal": True}
+            elif t == "order":
+                feedback[pid] = {"order": list(range(len(p["items"]))), "done": True, "status": "ok"}
+            elif t == "match":
+                feedback[pid] = {"match": {}, "done": True, "status": "bad"}
+            elif t == "code":
+                feedback[pid] = {"done": True, "status": "seen", "sol": True}
+            elif t == "open":
+                feedback[pid] = {"done": True, "status": "seen", "ticks": []}
+    return hints, feedback
+
+
+def dump_dom(browser, html_path, profile):
+    cmd = [browser, "--headless=new", "--disable-gpu", "--no-first-run", "--hide-scrollbars",
+           "--user-data-dir=" + profile, "--virtual-time-budget=10000", "--dump-dom",
+           "file://" + os.path.abspath(html_path)]
+    out = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=120).stdout
+    return out.decode("utf-8", "replace").split('<script type="application/json" id="bank">')[0]
+
+
+def math_problems(dom):
+    """(count of rendered formulas, list of problems) in one dumped DOM."""
+    found = []
+    for e in re.findall(r'class="katex-error"[^>]*title="([^"]*)"', dom):
+        found.append("math failed to render: %s" % unescape(e)[:160])
+    for e in re.findall(r'mathcolor="#cc0000"[^>]*>\s*<mtext>([^<]{1,60})</mtext>', dom):
+        found.append("unsupported LaTeX command shown in red: %s" % unescape(e))
+    left = re.sub(r"<(pre|code|textarea|annotation|select)\b.*?</\1>", " ", dom, flags=re.S)
+    left = re.sub(r"<[^>]+>", " ", left)
+    for r in re.findall(r"\$[^$\n]{1,80}\$", left):
+        found.append("math left unrendered on the page: %s" % unescape(r))
+    return len(re.findall(r'class="katex"', dom)), found
+
+
 def check_browser(page, bank, total):
     browser = find_browser()
     if not browser:
         print("browser: no Chrome/Chromium found, page not loaded (skipped)")
         return
-    url = "file://" + os.path.abspath(page)
-    cmd = [browser, "--headless=new", "--disable-gpu", "--no-first-run", "--hide-scrollbars",
-           "--virtual-time-budget=10000", "--dump-dom", url]
+    with open(page, encoding="utf-8") as f:
+        html = f.read()
+    hints, feedback = reveal_states(bank)
+    tmp = tempfile.mkdtemp(prefix="study-drills-page-")
+    marker = '<script type="application/json" id="bank">'
+    passes = [("as first shown", None), ("hints revealed", hints), ("answers and feedback revealed", feedback)]
+    has_math = "$" in json.dumps(bank)
+    formulas = 0
+    seen = set()
     try:
-        dom = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=90
-                             ).stdout.decode("utf-8", "replace")
-    except (OSError, subprocess.TimeoutExpired) as e:
-        print("browser: could not run %s (%s), page not loaded (skipped)" % (os.path.basename(browser), e))
-        return
-    main_part = dom.split('<script type="application/json" id="bank">')[0]
-    shown = len(re.findall(r'<section class="p" id="', main_part))
-    if "Loading problems" in main_part or shown == 0:
-        fail("browser", "the page did not render (still showing \"Loading problems…\"): a script error, "
-                        "most likely from malformed bank data")
-        return
-    if shown != total:
-        fail("browser", "the page shows %d problems but the bank has %d" % (shown, total))
-    if "$" in json.dumps(bank):
-        errs = re.findall(r'class="katex-error"[^>]*title="([^"]*)"', main_part)
-        for e in errs[:10]:
-            fail("browser", "math failed to render: %s" % e[:160])
-        if 'class="katex"' not in main_part and not errs:
-            print("browser: KaTeX did not load (offline?), so math was not checked")
-        else:
-            left = re.sub(r"<(pre|code|textarea|annotation|select)\b.*?</\1>", " ", main_part, flags=re.S)
-            left = re.sub(r"<[^>]+>", " ", left)
-            raw = re.findall(r"\$[^$\n]{1,80}\$", left)
-            for r in raw[:5]:
-                fail("browser", "math left unrendered on the page: %s" % r)
-    print("browser: loaded %s, %d problems rendered" % (os.path.basename(page), shown))
+        for label, state in passes:
+            path = page
+            if state is not None:
+                if not state:
+                    continue
+                seed = "<script>localStorage.setItem(%s, %s);</script>\n" % (
+                    json.dumps("drills:" + str(bank.get("title"))),
+                    json.dumps(json.dumps(state)).replace("</", "<\\/"))
+                path = os.path.join(tmp, "page.html")
+                with open(path, "w", encoding="utf-8") as f:
+                    f.write(html.replace(marker, seed + marker, 1))
+            try:
+                dom = dump_dom(browser, path, os.path.join(tmp, "profile"))
+            except (OSError, subprocess.TimeoutExpired) as e:
+                print("browser: could not run %s (%s), page not loaded (skipped)" % (os.path.basename(browser), e))
+                return
+            shown = len(re.findall(r'<section class="p" id="', dom))
+            if "Loading problems" in dom or shown == 0:
+                fail("browser", "the page did not render with %s (still showing \"Loading problems…\"): "
+                                "a script error, most likely from malformed bank data" % label)
+                return
+            if shown != total:
+                fail("browser", "the page shows %d problems but the bank has %d" % (shown, total))
+            if has_math:
+                n, found = math_problems(dom)
+                if n == 0 and not found and state is None:
+                    print("browser: KaTeX did not load (offline?), so math was NOT checked")
+                    has_math = False
+                formulas += n
+                for msg in found:
+                    if msg not in seen:
+                        seen.add(msg)
+                        fail("browser", "%s (%s)" % (msg, label))
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    print("browser: loaded %s, %d problems rendered%s" % (
+        os.path.basename(page), total,
+        "; math checked in prompts, hints and feedback (%d formulas rendered)" % formulas if has_math else ""))
+
+
+# -------------------------------------------------------------- link check
+
+def anchor_urls(bank):
+    """{url: [where, ...]} for the source, unit and problem anchors."""
+    out = {}
+    src = bank.get("source") or {}
+    if src.get("url"):
+        out.setdefault(src["url"], []).append("source")
+    for u in bank.get("units", []):
+        if isinstance(u.get("anchor"), dict) and u["anchor"].get("url"):
+            out.setdefault(u["anchor"]["url"], []).append(str(u.get("id")))
+        for p in u.get("problems", []):
+            if isinstance(p.get("anchor"), dict) and p["anchor"].get("url"):
+                out.setdefault(p["anchor"]["url"], []).append(str(p.get("id")))
+    return out
+
+
+def check_links(bank, bank_dir):
+    urls = anchor_urls(bank)
+    pages = {}
+    checked = 0
+    for url, where in sorted(urls.items()):
+        base, _, frag = url.partition("#")
+        tag = ", ".join(where[:4]) + ("…" if len(where) > 4 else "")
+        if not re.match(r"https?:", base):
+            local = os.path.join(bank_dir, urllib.parse.unquote(base))
+            if not re.match(r"[a-z]+:", base) and not os.path.exists(local):
+                fail("links", "%s: local anchor target not found: %s" % (tag, base))
+            continue
+        if base not in pages:
+            try:
+                req = urllib.request.Request(
+                    urllib.parse.quote(base, safe=":/?&=%@+,;~()!*'"),
+                    headers={"User-Agent": "Mozilla/5.0 (compatible; study-drills-link-check)"})
+                with urllib.request.urlopen(req, timeout=30) as r:
+                    body = r.read(8000000).decode("utf-8", "replace")
+                ids = set(unescape(i) for i in re.findall(r'\b(?:id|name)\s*=\s*"([^"]+)"', body))
+                ids |= set(unescape(i) for i in re.findall(r"\b(?:id|name)\s*=\s*'([^']+)'", body))
+                pages[base] = ids
+            except urllib.error.HTTPError as e:
+                pages[base] = "HTTP %d" % e.code
+            except (urllib.error.URLError, OSError, ValueError) as e:
+                pages[base] = None
+                print("links: could not reach %s (%s); not checked" % (base, e))
+        got = pages[base]
+        if got is None:
+            continue
+        if isinstance(got, str):
+            fail("links", "%s: %s returned %s" % (tag, base, got))
+            continue
+        checked += 1
+        if frag and frag not in got and urllib.parse.unquote(frag) not in got:
+            fail("links", "%s: no element with id %r on %s, so the link opens the top of the page. "
+                          "Take the fragment from an id in the page itself." % (tag, urllib.parse.unquote(frag), base))
+    print("links: %d anchor URLs checked on %d pages" % (checked, sum(1 for v in pages.values() if isinstance(v, set))))
 
 
 # ----------------------------------------------------------------------- main
@@ -515,6 +657,8 @@ def main():
                     help="do not check that exercise files exist and contain the starter code")
     ap.add_argument("--browser", action="store_true",
                     help="also load the built page in headless Chrome/Chromium if one is installed")
+    ap.add_argument("--check-links", action="store_true",
+                    help="also fetch each anchor URL and check that it loads and its #fragment exists")
     ap.add_argument("--template", default=os.path.join(here, "..", "templates", "quiz.html"))
     args = ap.parse_args()
 
@@ -532,6 +676,8 @@ def main():
     total = check_bank(bank, os.path.dirname(os.path.abspath(args.bank)),
                        anchors=not args.no_anchors, files=not args.no_files)
     page = check_built_page(bank, args.bank, args.template) if isinstance(bank, dict) else None
+    if args.check_links and isinstance(bank, dict) and not fails:
+        check_links(bank, os.path.dirname(os.path.abspath(args.bank)))
     if args.browser and page and not fails:
         check_browser(page, bank, total)
     elif args.browser and fails:

@@ -65,11 +65,16 @@ def run(cmd, cwd, timeout):
 def tail(text, n):
     """The lines that say why a run failed, then the end of the output."""
     lines = text.rstrip().split("\n")
-    last = lines[-n:]
-    head = lines[:-n]
-    why = [ln for ln in head if re.search(r"error|panick|assert|exception|expected|failed", ln, re.I)][:8]
-    shown = why + (["..."] if why else []) + last
-    return "\n".join("      | " + ln for ln in shown)
+    if len(lines) <= n + 12:
+        return "\n".join("      | " + ln for ln in lines)
+    # the first block that names the failure (compiler error, panic, traceback, assertion) ...
+    first = next((i for i, ln in enumerate(lines)
+                  if re.search(r"^error|panicked at|Traceback|AssertionError|^FAIL:|^ERROR:|Exception", ln)), None)
+    shown = []
+    if first is not None and first < len(lines) - n:
+        shown = lines[first:min(first + 12, len(lines) - n)] + ["..."]
+    # ... then the end of the output
+    return "\n".join("      | " + ln for ln in shown + lines[-n:])
 
 
 def main():
@@ -81,7 +86,7 @@ def main():
     ap.add_argument("--write-solutions", action="store_true")
     ap.add_argument("--learner", action="store_true", help="run the tests on the real files as they are")
     ap.add_argument("--timeout", type=int, default=300, help="seconds per test command (default 300)")
-    ap.add_argument("--lines", type=int, default=14, help="lines of output to show per run")
+    ap.add_argument("--lines", type=int, default=6, help="lines from the end of the output to show per run")
     args = ap.parse_args()
 
     with open(args.bank, encoding="utf-8") as f:
@@ -104,9 +109,15 @@ def main():
     if args.answers:
         with open(args.answers, encoding="utf-8") as f:
             answers = json.load(f)
-        probs = [p for p in probs if p["id"] in answers]
+        missing = [p["id"] for p in probs if not isinstance(answers.get(p["id"]), str)]
+        probs = [p for p in probs if p["id"] not in missing]
+    else:
+        missing = []
 
     bad = 0
+    for pid in missing:
+        print("FAIL  %s  the answers file has no code for this problem" % pid)
+        bad += 1
     if args.learner:
         for p in probs:
             code, out = run(p["run"], root, args.timeout)
@@ -171,7 +182,7 @@ def main():
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 
-    print("\n%d code problems checked, %d failed" % (len(probs), bad))
+    print("\n%d code problems checked, %d failed" % (len(probs) + len(missing), bad))
     sys.exit(1 if bad else 0)
 
 
