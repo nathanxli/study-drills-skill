@@ -4,7 +4,7 @@ A Claude Code skill that turns what you are reading into practice you can do str
 
 Give it a textbook chapter, a documentation page, lecture notes or just a topic. It writes 6–10 problems per study unit and builds a self-grading `quiz.html`. Every problem links back to the passage it came from, has an explanation, and long problems have stepped hints. For programming subjects it also creates a small project of exercises with tests you run yourself.
 
-The skill does not teach: your source does that. It checks its own work before you see it (an independent solve of every problem, tests run against every exercise, every link opened).
+The skill does not teach: your source does that. It is meant to be quick: one read of the source, one check, a page to open. The check is a second Claude that gets the source and the problems but not the answers, solves them, and then reads the answer key against the source; tests are run against every exercise and every link is opened.
 
 ## Install
 
@@ -47,7 +47,7 @@ It is off by default. To use it:
 1. Set `JEV_API_KEY` and `JEV_BASE_URL` (for example `https://api.aimlapi.com` or `https://openrouter.ai`) in your environment. `JEV_MODEL` is optional.
 2. Ask for it in the request: `/study-drills jev <source>`, or add "use Jev" to your message. This applies to that request only, so add it again when you paste a grading request.
 
-When it is on, problem text and, during grading, your written answers are sent to the provider you configured. This integration is experimental: it follows the providers' published API but has only been run against a local stand-in, not the live service.
+When it is on, problem text and, during grading, your written answers are sent to the provider you configured. The details are in `references/jev.md`. This integration is experimental: it follows the providers' published API but has only been run against a local stand-in, not the live service.
 
 ## Good to know
 

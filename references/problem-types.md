@@ -1,6 +1,6 @@
 # Problem shapes: a menu
 
-This is a menu, not a quota. For each idea worth testing, ask "what would someone who understands this be able to do that someone who doesn't could not?" and pick the shape that makes the learner do exactly that. A unit of eight problems that are all the same shape is fine if that shape is what the material calls for.
+This is the long menu, for when the short table in [writing-problems.md](writing-problems.md) and your subject's page are not enough: read the entry for the shape you are unsure about, not the whole file. It is a menu, not a quota. For each idea worth testing, ask "what would someone who understands this be able to do that someone who doesn't could not?" and pick the shape that makes the learner do exactly that. A unit of eight problems that are all the same shape is fine if that shape is what the material calls for.
 
 One guardrail: if the topic involves **producing** something (code, a proof, a derivation, a translation, an argument), at least one problem must make the learner produce it. Recognising a correct proof among four options is a different skill from writing one.
 
@@ -188,7 +188,7 @@ Each entry gives what the shape tests, when it is the natural choice, when it is
 ### Fix a bug → `code`
 - **Tests:** diagnosing a characteristic error from its symptom.
 - **Natural when:** the section explains an error learners will meet: use after move, off-by-one, a mutable default argument, a missing `await`.
-- **Bad when:** the bug is a syntax typo, or the compiler's own suggestion is the whole answer (see the Rust note in subject-guide.md). The starter is the buggy code; the test must fail (or fail to compile) because of that bug and nothing else.
+- **Bad when:** the bug is a syntax typo, or the compiler's own suggestion is the whole answer (see the compiler note in subjects/programming.md). The starter is the buggy code; the test must fail (or fail to compile) because of that bug and nothing else.
 - **Strong:** a starter that uses a `String` after passing it to a function, with the instruction "make it compile without changing the signature of `takes_ownership`".
 - **Weak:** a missing semicolon.
 
