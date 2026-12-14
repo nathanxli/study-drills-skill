@@ -1,10 +1,9 @@
 # study-drills
 
-A Claude Code skill that turns what you are reading into practice you can do straight afterwards.
+A Claude Code skill that turns what you are reading into an interactive problem set.
 
-Give it a textbook chapter, a documentation page, lecture notes or just a topic. It writes 6–10 problems per study unit and builds a self-grading `quiz.html`. Every problem links back to the passage it came from, has an explanation, and long problems have stepped hints. For programming subjects it also creates a small project of exercises with tests you run yourself.
+Given a textbook chapter, documentation page, lecture notes, or topic, it writes 6-10 problems per study unit and builds a self-grading `quiz.html`. All problems link to relevant passages and include explanations and hints when relevant. For programming subjects, the skill creates small projects with exercises and tests.
 
-The skill does not teach: your source does that. It is meant to be quick: one read of the source, one check, a page to open. The check is a second Claude that gets the source and the problems but not the answers, solves them, and then reads the answer key against the source; tests are run against every exercise and every link is opened.
 
 ## Install
 
@@ -16,20 +15,24 @@ git clone https://github.com/nathanxli/study-drills-skill.git ~/.claude/skills/s
 
 Claude Code picks it up in the running session. If it does not appear, run `/reload-skills` or start a new session.
 
-You need Python 3 (tested with 3.9 on macOS). Optional, and skipped when missing:
+Required:
+- Python 3 
 
-- Chrome or Chromium, to check that the finished page renders;
-- a network connection, to fetch web sources and check links. The quiz page also loads KaTeX from a CDN to display math;
-- the language's own toolchain (for example Cargo) when the subject has coding exercises.
+Optional:
+- Chrome or Chromium, to check that the finished page renders
+- a network connection, to fetch web sources and check links. The quiz page also loads KaTeX from a CDN to display math
+- the language's own toolchain (for example Cargo) when the subject has coding exercises
 
 ## Use
 
-Ask in plain words, or call the skill by name:
+Ask in plain words, or call the skill by name. Eg:
 
 ```
 make practice problems for chapter 3 of this PDF
+
 quiz me on https://doc.rust-lang.org/book/ch04-01-what-is-ownership.html
 turn these lecture notes into exercises
+
 /study-drills binary search
 ```
 
