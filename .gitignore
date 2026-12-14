@@ -4,5 +4,8 @@ __pycache__/
 node_modules/
 
 # Built example outputs stay local: they adapt third-party sources (CC BY-SA and others).
-# examples/bank.example.json is tracked; SKILL.md points to it for the bank format.
+# examples/bank.example.json and its exercise files are tracked: SKILL.md points to the bank for
+# the format, and together they are a complete quiz the scripts can be run on.
 examples/*/
+!examples/exercises/
+examples/quiz.html
