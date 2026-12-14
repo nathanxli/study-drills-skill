@@ -2,7 +2,7 @@
 """Run every code problem's tests against its starter and its solution.
 
     python3 check_exercises.py path/to/bank.json                  # all code problems
-    python3 check_exercises.py path/to/bank.json --only u2-p7,u2-p8
+    python3 check_exercises.py path/to/bank.json --only u2-p7,u2-p8   # ids that are not code problems are skipped
     python3 check_exercises.py path/to/bank.json --write-solutions
     python3 check_exercises.py path/to/bank.json --answers answers.json   # the checker's code
     python3 check_exercises.py path/to/bank.json --learner        # grade mode: run the files as they are
@@ -117,9 +117,10 @@ def main():
     only = set(args.only.split(",")) if args.only else None
     probs = [p for u in bank.get("units", []) for p in u.get("problems", [])
              if p.get("type") == "code" and (only is None or p.get("id") in only)]
-    if only and len(probs) != len(only):
-        sys.exit("check_exercises: not a code problem id: %s"
-                 % ", ".join(sorted(only - set(p["id"] for p in probs))))
+    if only:
+        known = set(p.get("id") for u in bank.get("units", []) for p in u.get("problems", []))
+        if only - known:
+            sys.exit("check_exercises: no such problem id: %s" % ", ".join(sorted(only - known)))
     if not probs:
         print("no code problems to check")
         return

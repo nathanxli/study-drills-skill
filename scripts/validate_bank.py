@@ -336,8 +336,9 @@ def check_problem(p, unit, ctx):
                 with open(path, encoding="utf-8", errors="replace") as f:
                     body = f.read()
                 if squash(p["starter"]) not in squash(body):
-                    fail(where, "%s does not contain this problem's starter code verbatim. The file the "
-                                "learner opens and the code shown on the page must be the same." % p["file"])
+                    warn(where, "%s does not contain this problem's starter code verbatim. Expected once the "
+                                "learner has worked in the file; if you have just written it, make it match "
+                                "the starter (check_exercises.py fails on this)." % p["file"])
     elif t == "open":
         rub = p.get("rubric")
         if not isinstance(rub, list) or not 2 <= len(rub) <= 5 or not all(is_str(r) for r in rub):

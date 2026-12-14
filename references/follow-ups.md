@@ -25,10 +25,10 @@ Write a new scenario that tests the same idea and would catch the same misunders
 
 **For all three:**
 
-1. Read the part of the source the unit covers again if it is not in this conversation (new problems need anchors and fidelity like the first ones), and [writing-problems.md](writing-problems.md) if you have not read it in this conversation. The existing bank shows the format and the subject's style.
+1. Read the part of the source the unit covers again if it is not in this conversation (new problems need anchors and fidelity like the first ones), and [writing-problems.md](writing-problems.md) if you have not read it in this conversation. The existing bank shows the format and the subject's style. The bank's `source` names the source: a URL, or for the learner's own file its path or title (look next to the quiz folder; ask if you cannot find it).
 2. Append to the matching unit in the bank, continuing the id numbering. Leave `title` and every existing problem untouched. Add exercise files for new code problems. If `setup`, the overview or a unit intro has become untrue because of the additions, correct it.
-3. Check **only the new problems**, following [verification.md](verification.md): `blind_copy.py export`, `compare` and `check_exercises.py` all take `--only <ids>`. `validate_bank.py --draft` always checks the whole bank.
-4. Rebuild and validate (the last two commands of SKILL.md step 6), then tell the learner to reload the page. Their earlier answers are still there.
+3. Check **only the new problems**, following [verification.md](verification.md) with `--only <new ids>` added to `blind_copy.py export`, to `check_exercises.py --write-solutions`, and to the first two parts of its compare-and-build line (`compare … --all --only <new ids>`, `check_exercises.py … --answers … --only <new ids>`). `validate_bank.py` always checks the whole bank; an exercise file the learner has already worked in gets a warning, which is fine.
+4. That line ends with the rebuild and validation. Tell the learner to reload the page (their earlier answers are still there), with the same one line on how the new problems were checked.
 
 ### Grade my answers
 

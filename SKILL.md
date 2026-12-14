@@ -100,7 +100,7 @@ For each unit:
 The bank format:
 
 ```
-Bank     { title, file, source: {label, url?}, overview, setup?, units: [Unit] }
+Bank     { title, file, source: {label, url?}, overview, setup?, units: [Unit] }   label of a local file includes its path
 Unit     { id: "u1", title, intro, anchor?: {label, url?}, problems: [Problem] }
 Problem  { id: "u1-p1", type, from: "source" | "generated", anchor: {label, url?},
            prompt, code?, hints?: [text], explanation }
